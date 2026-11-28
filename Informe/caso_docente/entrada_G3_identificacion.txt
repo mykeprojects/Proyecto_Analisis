@@ -1,0 +1,21 @@
+caso: entrada_G3
+archivo: Test_Data/entrada_G3_mochila_20_nodos.json
+fecha: 2026-11-28T15:21:16
+maquina: Manu
+procesador: Intel64 Family 6 Model 165 Stepping 2, GenuineIntel
+n: 20
+B: 72
+r: 12
+python_etapas_aceleradas: E02 E03 E04 E06 E08 E12
+python_reduccion: 55
+python_costo: 72
+python_duracion_final: 446
+python_auditoria: E01 E16 E06 E03
+python_auditoria_optima: E01 E03 E05 E10
+python_auditoria_cubre_universo: True
+
+Estos archivos son la salida de entrada_G3, no de las instancias sintéticas.
+La tabla DP de Python está en entrada_G3_py_tabla_dp.csv.
+La traza recorre las celdas que compara la reconstrucción, de la etapa n a la 1.
+El desglose de costos está en entrada_G3_py_etapas.csv y entrada_G3_cpp_etapas.csv.
+La cobertura de auditoría está en los CSV setcover.

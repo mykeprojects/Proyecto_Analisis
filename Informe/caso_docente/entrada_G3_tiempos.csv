@@ -1,0 +1,5 @@
+caso,archivo,maquina,lenguaje,algoritmo,segundos,resultado
+entrada_G3,entrada_G3_mochila_20_nodos.json,Manu,Python,mochila,0.000140700,55
+entrada_G3,entrada_G3_mochila_20_nodos.json,Manu,C++,mochila,0.000011200,55
+entrada_G3,entrada_G3_mochila_20_nodos.json,Manu,Python,set_cover,0.000041700,4
+entrada_G3,entrada_G3_mochila_20_nodos.json,Manu,C++,set_cover,0.000051000,4

@@ -10,6 +10,7 @@ El repositorio está organizado de forma modular separando el código fuente por
 
 ```text
 Proyecto_ADAG3/
+├── README.md                      # Entrada del repositorio y ubicación del caso docente
 ├── Algorithms/
 │   ├── AlgorithmsCpp/
 │   │   ├── 0_1_knapsack.cpp       # Mochila 0/1 (Programación Dinámica) en C++
@@ -22,6 +23,9 @@ Proyecto_ADAG3/
 ├── Test_Data/                     # Directorio de conjuntos de datos de entrada (.json)
 │   ├── entrada_G3_mochila_20_nodos.json
 │   └── test_data_YYYYMMDD_HHMMSS_ffffff.json
+├── Informe/
+│   ├── informe_grupo03.tex        # Informe corregido
+│   └── caso_docente/              # Salida fija de entrada_G3 (tiempos, traza DP, costos, auditoría)
 └── Results/                       # Directorio de salida generado automáticamente (.csv)
     ├── ResultsCpp/
     │   ├── Aceleracion/           # Resultados de 0_1_knapsack.cpp
@@ -186,6 +190,22 @@ python Algorithms/AlgorithmsPy/set_cover.py
 
 En ambos casos, el script pedirá por entrada estándar el nombre del archivo JSON ubicado en `Test_Data/` (por ejemplo, `entrada_G3_mochila_20_nodos.json`).
 
+### 5.3. Evidencia del caso docente
+
+El archivo oficial es `Test_Data/entrada_G3_mochila_20_nodos.json`. Sus resultados no son los CSV de `Informe/datos/`, que miden otras instancias. La salida identificada de ese caso, en Python y en C++, está en `Informe/caso_docente/`:
+
+* `entrada_G3_tiempos.csv`: tiempo de la mochila y del voraz en cada lenguaje.
+* `entrada_G3_py_etapas.csv` y `entrada_G3_cpp_etapas.csv`: cada etapa, la decisión, el costo, la reducción y el presupuesto antes y después.
+* `entrada_G3_py_traza_dp.csv` y `entrada_G3_cpp_traza_dp.csv`: estados DP comparados al reconstruir la solución.
+* `entrada_G3_py_tabla_dp.csv`: tabla completa `DP[i][b]` del caso.
+* `entrada_G3_py_setcover.csv` y `entrada_G3_cpp_setcover.csv`: orden de elección y riesgos nuevos cubiertos.
+
+Para volver a generarla, desde la raíz:
+
+```powershell
+python Informe/generar_caso_docente.py
+```
+
 ---
 
 ## 6. Explicación de la Solución a Nivel de Código y Algorítmico
@@ -212,7 +232,7 @@ El problema consiste en seleccionar qué etapas de un pipeline secuencial deben 
 1. **Fase de Ingesta y Preparación:**
    Se lee el archivo JSON y se transforma cada etapa en una estructura en memoria con su costo de aceleración y su beneficio (reducción de tiempo).
 2. **Fase de Programación Dinámica (Tabulación *Bottom-Up*):**
-   En [`optimizarAceleracionMochila`](Algorithms/AlgorithmsCpp/0_1_knapsack.cpp#L118-L205) (C++) y [`optimizar_aceleracion_mochila`](Algorithms/AlgorithmsPy/0_1_knapsack.py#L30-L116) (Python), se construye una tabla bidimensional `dp` de dimensiones $(n + 1) \times (B + 1)$ inicializada en `0`.
+   En [`optimizarAceleracionMochila`](Algorithms/AlgorithmsCpp/0_1_knapsack.cpp#L129-L230) (C++) y [`optimizar_aceleracion_mochila`](Algorithms/AlgorithmsPy/0_1_knapsack.py#L30-L137) (Python), se construye una tabla bidimensional `dp` de dimensiones $(n + 1) \times (B + 1)$ inicializada en `0`.
    * Se itera sobre cada etapa $i \in \{1, \dots, n\}$ y sobre cada nivel de presupuesto $w \in \{0, \dots, B\}$ aplicando la ecuación de recurrencia de Bellman:
      $$DP[i][w] = \begin{cases} \max\big(DP[i-1][w],\; DP[i-1][w - c_i] + r_i\big) & \text{si } c_i \le w \\ DP[i-1][w] & \text{si } c_i > w \end{cases}$$
    * **Aislamiento del cronometraje:** El temporizador de alta precisión envuelve exclusivamente la creación y llenado de la matriz `dp` (complejidad temporal y espacial $\mathcal{O}(n \cdot B)$), evitando contaminar la métrica con tiempos de lectura de disco o reconstrucción.

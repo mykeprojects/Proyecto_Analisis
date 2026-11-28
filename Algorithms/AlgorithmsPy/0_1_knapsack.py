@@ -27,7 +27,9 @@ def cargar_datos_json(ruta_archivo: str) -> dict:
     return {"presupuesto_B": presupuesto_b, "etapas": etapas_preparadas}
 
 
-def optimizar_aceleracion_mochila(datos_preparados: dict) -> dict:
+def optimizar_aceleracion_mochila(
+    datos_preparados: dict, incluir_tabla: bool = False
+) -> dict:
     """Resuelve el problema de la mochila 0/1 aplicando programación dinámica.
 
     Rastrea la simulación cronológica del presupuesto de E01 a E20.
@@ -50,14 +52,28 @@ def optimizar_aceleracion_mochila(datos_preparados: dict) -> dict:
                 dp[i][w] = dp[i - 1][w]
     tiempo_programacion_dinamica = perf_counter() - inicio_programacion_dinamica
 
-    # 2. Backtracking para determinar qué etapas se aceleran (Evaluando de E20 a E01)
+    # 2. Backtracking para determinar qué etapas se aceleran (Evaluando de En a E01).
+    # La traza guarda los estados DP que se comparan. Queda fuera del cronómetro.
     w = presupuesto_max
     decisiones = [False] * n
+    traza_dp = []
 
     for i in range(n, 0, -1):
-        if dp[i][w] != dp[i - 1][w]:
+        valor = dp[i][w]
+        anterior = dp[i - 1][w]
+        acelera = valor != anterior
+        traza_dp.append({
+            "i": i,
+            "id_etapa": etapas[i - 1]["id"],
+            "presupuesto": w,
+            "dp_i": valor,
+            "dp_anterior": anterior,
+            "decision": "ACELERAR" if acelera else "NO ACELERAR",
+        })
+        if acelera:
             decisiones[i - 1] = True
             w -= etapas[i - 1]["costo"]
+        traza_dp[-1]["presupuesto_siguiente"] = w
 
     # 3. Simulación Cronológica Progresiva (Recorriendo de E01 a E20)
     presupuesto_disponible = presupuesto_max
@@ -109,11 +125,15 @@ def optimizar_aceleracion_mochila(datos_preparados: dict) -> dict:
         ),
     }
 
-    return {
+    salida = {
         "resumen": resumen,
         "detalle_etapas": pasos_reconstruccion,
+        "traza_dp": traza_dp,
         "tiempo_programacion_dinamica": tiempo_programacion_dinamica,
     }
+    if incluir_tabla:
+        salida["tabla_dp"] = dp
+    return salida
 
 
 def guardar_resultados_csv(

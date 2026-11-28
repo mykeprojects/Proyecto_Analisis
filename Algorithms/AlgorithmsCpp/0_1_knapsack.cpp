@@ -46,10 +46,21 @@ struct ResumenOptimizacion {
     double eficiencia_global;
 };
 
+struct TrazaDP {
+    int i;
+    std::string id_etapa;
+    int presupuesto;
+    int dp_i;
+    int dp_anterior;
+    std::string decision;
+    int presupuesto_siguiente;
+};
+
 struct ResultadoPipeline {
     ResumenOptimizacion resumen;
     std::vector<PasoReconstruccion> detalle_etapas;
     double tiempo_programacion_dinamica;
+    std::vector<TrazaDP> traza_dp;
 };
 
 // Función auxiliar para extraer enteros de cualquier campo JSON
@@ -137,14 +148,28 @@ ResultadoPipeline optimizarAceleracionMochila(int presupuesto_max, const std::ve
     double tiempo_programacion_dinamica =
         std::chrono::duration<double>(fin_programacion_dinamica - inicio_programacion_dinamica).count();
 
-    // Backtracking de decisiones (de E20 a E01)
+    // Backtracking de decisiones (de En a E01). La traza queda fuera del cronómetro.
     int w = presupuesto_max;
     std::vector<bool> decisiones(n, false);
+    std::vector<TrazaDP> traza;
     for (int i = n; i > 0; --i) {
-        if (dp[i][w] != dp[i - 1][w]) {
+        int valor = dp[i][w];
+        int anterior = dp[i - 1][w];
+        bool acelera = valor != anterior;
+        int presupuesto_actual = w;
+        if (acelera) {
             decisiones[i - 1] = true;
             w -= etapas[i - 1].costo_aceleracion;
         }
+        traza.push_back({
+            i,
+            etapas[i - 1].id,
+            presupuesto_actual,
+            valor,
+            anterior,
+            acelera ? "ACELERAR" : "NO ACELERAR",
+            w
+        });
     }
 
     // Simulación cronológica progresiva (de E01 a E20)
@@ -201,7 +226,22 @@ ResultadoPipeline optimizarAceleracionMochila(int presupuesto_max, const std::ve
         eficiencia
     };
 
-    return {resumen, pasos, tiempo_programacion_dinamica};
+    return {resumen, pasos, tiempo_programacion_dinamica, traza};
+}
+
+void guardarTrazaDP(const std::vector<TrazaDP>& traza, const std::string& ruta) {
+    std::ofstream archivo(ruta);
+    if (!archivo.is_open()) return;
+    archivo << "i,id_etapa,presupuesto,dp_i,dp_anterior,decision,presupuesto_siguiente\n";
+    for (const auto& fila : traza) {
+        archivo << fila.i << ","
+                << fila.id_etapa << ","
+                << fila.presupuesto << ","
+                << fila.dp_i << ","
+                << fila.dp_anterior << ","
+                << fila.decision << ","
+                << fila.presupuesto_siguiente << "\n";
+    }
 }
 
 std::string generarMarcaTiempo() {
@@ -353,11 +393,17 @@ int main() {
             "resumen_optimizacion_N"
             + std::to_string(etapas.size()) + "_" + fecha_ejecucion + ".csv"
         )).string();
+    std::string ruta_csv_traza =
+        (carpeta_resultados / (
+            "traza_dp_N"
+            + std::to_string(etapas.size()) + "_" + fecha_ejecucion + ".csv"
+        )).string();
 
     ResultadoPipeline resultado = optimizarAceleracionMochila(presupuesto_b, etapas);
 
     guardarResultadosCSV(resultado, ruta_csv);
     guardarResumenCSV(resultado, ruta_csv_resumen);
+    guardarTrazaDP(resultado.traza_dp, ruta_csv_traza);
 
     const auto& res = resultado.resumen;
     std::cout << "Tiempo de programación dinámica: "
