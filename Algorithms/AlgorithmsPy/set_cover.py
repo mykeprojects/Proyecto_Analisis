@@ -1,6 +1,5 @@
-import csv
+import argparse
 import json
-import math
 import sys
 import time
 from datetime import datetime
@@ -186,22 +185,56 @@ def ejecutar_auditoria(ruta_json: str, ruta_csv: str = None):
     print("=" * 65)
 
 
+def resolver_ruta_entrada(nombre_archivo: str) -> Path:
+    """Acepta una ruta directa o un nombre de archivo ubicado en Test_Data."""
+    ruta = Path(nombre_archivo)
+    if ruta.is_file():
+        return ruta
+    candidato = Path(__file__).resolve().parents[2] / "Test_Data" / ruta.name
+    if candidato.is_file():
+        return candidato
+    raise FileNotFoundError(
+        f"No se encontró el archivo de prueba: {nombre_archivo}"
+    )
+
+
+def parsear_argumentos() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Cobertura de Conjuntos (Set Cover) voraz."
+    )
+    parser.add_argument(
+        "archivo",
+        nargs="?",
+        help="Nombre del JSON en Test_Data o ruta al archivo. Si se omite,"
+        " se solicita de forma interactiva.",
+    )
+    parser.add_argument(
+        "-o",
+        "--salida",
+        help="Ruta opcional del CSV de salida. Por defecto se guarda en"
+        " Results/ResultsPy/SetCover/.",
+    )
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
-    carpeta_datos = Path(__file__).resolve().parents[2] / "Test_Data"
-    nombre_archivo = input(
-        "Ingrese el nombre del archivo de datos de prueba "
-        "(ubicado en Test_Data): "
-    ).strip()
+    args = parsear_argumentos()
+    nombre_archivo = args.archivo
+    if not nombre_archivo:
+        nombre_archivo = input(
+            "Ingrese el nombre del archivo de datos de prueba "
+            "(ubicado en Test_Data): "
+        ).strip()
     if not nombre_archivo:
         print("Error: Debe ingresar el nombre de un archivo de prueba.")
         sys.exit(1)
 
-    archivo_input = carpeta_datos / Path(nombre_archivo).name
-    if not archivo_input.is_file():
-        print(
-            f"Error: No se encontró el archivo de prueba en Test_Data: "
-            f"{archivo_input.name}"
-        )
+    try:
+        archivo_input = resolver_ruta_entrada(nombre_archivo)
+    except FileNotFoundError as error:
+        print(f"Error: {error}")
         sys.exit(1)
 
-    ejecutar_auditoria(str(archivo_input))
+    if args.salida:
+        Path(args.salida).parent.mkdir(parents=True, exist_ok=True)
+    ejecutar_auditoria(str(archivo_input), args.salida)

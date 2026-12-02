@@ -1,5 +1,7 @@
+import argparse
 import csv
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 from time import perf_counter
@@ -238,28 +240,59 @@ def ejecutar_pipeline(
     return resultados
 
 
-def seleccionar_datos_prueba() -> Path:
-    """Solicita el nombre del archivo y lo resuelve dentro de Test_Data."""
+def seleccionar_datos_prueba(nombre_archivo: str = None) -> Path:
+    """Resuelve el archivo de entrada (ruta directa o nombre en Test_Data).
+
+    Si no se recibe por parámetro, lo solicita de forma interactiva.
+    """
     carpeta_datos = Path(__file__).resolve().parents[2] / "Test_Data"
-    nombre_archivo = input(
-        "Ingrese el nombre del archivo de datos de prueba "
-        "(ubicado en Test_Data): "
-    ).strip()
+    if not nombre_archivo:
+        nombre_archivo = input(
+            "Ingrese el nombre del archivo de datos de prueba "
+            "(ubicado en Test_Data): "
+        ).strip()
 
     if not nombre_archivo:
         raise ValueError("Debe ingresar el nombre de un archivo de prueba.")
 
-    ruta_archivo = carpeta_datos / Path(nombre_archivo).name
+    ruta_directa = Path(nombre_archivo)
+    if ruta_directa.is_file():
+        return ruta_directa
+
+    ruta_archivo = carpeta_datos / ruta_directa.name
     if not ruta_archivo.is_file():
         raise FileNotFoundError(
-            f"No se encontró el archivo de prueba en Test_Data: {ruta_archivo.name}"
+            f"No se encontró el archivo de prueba: {nombre_archivo}"
         )
 
     return ruta_archivo
 
 
+def parsear_argumentos() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Mochila 0/1 (programación dinámica) para aceleración de etapas."
+    )
+    parser.add_argument(
+        "archivo",
+        nargs="?",
+        help="Nombre del JSON en Test_Data o ruta al archivo. Si se omite,"
+        " se solicita de forma interactiva.",
+    )
+    parser.add_argument(
+        "-o",
+        "--salida",
+        help="Directorio opcional para los CSV de salida. Por defecto"
+        " Results/ResultsPy/Aceleracion/.",
+    )
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
+    args = parsear_argumentos()
     try:
-        ejecutar_pipeline(str(seleccionar_datos_prueba()))
+        ejecutar_pipeline(
+            str(seleccionar_datos_prueba(args.archivo)), args.salida
+        )
     except (ValueError, FileNotFoundError) as error:
         print(f"Error: {error}")
+        sys.exit(1)
