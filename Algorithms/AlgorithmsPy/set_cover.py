@@ -105,7 +105,7 @@ def ejecutar_auditoria(ruta_json: str, ruta_csv: str = None):
     if not factible:
         faltantes = universo_req - universo_cub
         print(
-            f"❌ ERROR: La instancia es INFACTIBLE. Riesgos no cubiertos:"
+            f"ERROR: La instancia es INFACTIBLE. Riesgos no cubiertos:"
             f" {faltantes}"
         )
         sys.exit(1)
