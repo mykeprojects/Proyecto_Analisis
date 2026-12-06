@@ -1,4 +1,4 @@
-"""Genera las cuatro figuras vectoriales (PDF) de validación experimental.
+"""Genera las seis figuras vectoriales (PDF) de validación experimental.
 
 Todas las series reproducen exactamente los valores reportados en el informe
 (y en Informe/datos/*.csv). Para cada serie se traza la curva teórica
@@ -43,6 +43,21 @@ VORAZ_V2 = np.array(
 DP_V2 = np.array([46.30, 222.36, 949.19, 2047.67, 3737.59, 8756.51], dtype=float)
 TOTAL_V2 = np.array(
     [63.54, 290.43, 1270.95, 2703.31, 4933.44, 11586.27], dtype=float
+)
+
+# Variante 3a: Exacto vs B&B vs Heurísticas en DAGs sintéticos paralelo sin cruce
+N_V3_SMALL = np.array([8, 10, 12, 14, 16, 18], dtype=float)
+M_V3_SMALL = N_V3_SMALL + 1.0
+EX_V3_SMALL = np.array([0.37, 1.42, 5.97, 25.31, 103.27, 416.69], dtype=float)
+BB_V3_SMALL = np.array([0.41, 1.20, 2.28, 1.25, 9.12, 25.74], dtype=float)
+GH_V3_SMALL = np.array([0.191, 0.373, 0.546, 0.672, 1.267, 1.505], dtype=float)
+RC_V3_SMALL = np.array([0.058, 0.054, 0.075, 0.067, 0.094, 0.118], dtype=float)
+
+# Variante 3b: Escalamiento heurística de ruta crítica (paralelo sin cruce, 3 ramas)
+N_V3_SCALE = np.array([100, 250, 500, 1000, 1500, 2000], dtype=float)
+M_V3_SCALE = N_V3_SCALE + 1.0
+HEUR_V3_SCALE = np.array(
+    [3.325, 19.150, 75.479, 263.277, 583.841, 1152.787], dtype=float
 )
 
 
@@ -316,6 +331,132 @@ def figura_4_variante2() -> None:
     plt.close(fig)
 
 
+def figura_5_variante3_exacto_vs_heur() -> None:
+    f_exp = (2.0**N_V3_SMALL) * (N_V3_SMALL + M_V3_SMALL)
+    c_exp = constante_mediana(EX_V3_SMALL, f_exp)
+    print(f"Fig 5 (Variante 3 exacto, f=2^n*(n+m)): c_exp = {c_exp:.6e}")
+
+    x_curva = np.linspace(N_V3_SMALL.min(), N_V3_SMALL.max(), 200)
+    y_curva = c_exp * (2.0**x_curva) * (2.0 * x_curva + 1.0)
+
+    fig, ax = plt.subplots()
+    ax.semilogy(
+        N_V3_SMALL,
+        EX_V3_SMALL,
+        marker="o",
+        linestyle="none",
+        markersize=6.5,
+        color="#B71C1C",
+        zorder=5,
+        label="Enumeración exacta medida",
+    )
+    ax.semilogy(
+        x_curva,
+        y_curva,
+        linestyle="--",
+        linewidth=1.8,
+        color="#B71C1C",
+        zorder=4,
+        label=rf"Teórico exacto: $c\cdot 2^n(n+m)$ ($c={fmt_sci(c_exp)}$)",
+    )
+    ax.semilogy(
+        N_V3_SMALL,
+        BB_V3_SMALL,
+        marker="s",
+        linestyle="-",
+        linewidth=1.6,
+        markersize=6.0,
+        color="#1F4E79",
+        zorder=4,
+        label="Branch & Bound exacto (poda topológica)",
+    )
+    ax.semilogy(
+        N_V3_SMALL,
+        GH_V3_SMALL,
+        marker="^",
+        linestyle="-.",
+        linewidth=1.5,
+        markersize=6.0,
+        color="#C45911",
+        zorder=3,
+        label="Heurística ganancia / holgura",
+    )
+    ax.semilogy(
+        N_V3_SMALL,
+        RC_V3_SMALL,
+        marker="D",
+        linestyle=":",
+        linewidth=1.8,
+        markersize=5.6,
+        color="#2E7D32",
+        zorder=3,
+        label="Heurística ruta crítica",
+    )
+
+    ax.set_xticks(N_V3_SMALL)
+    ax.set_xlabel(r"Número de etapas, $n$ (DAG paralelo sin cruce, $m = n + 1$)")
+    ax.set_ylabel("Tiempo de cómputo (ms, escala log)")
+    ax.set_title(
+        r"Variante 3 (instancias pequeñas): exacto $O(2^n(n+m))$ vs. B&B y heurísticas"
+    )
+    ax.grid(True, which="minor", alpha=0.15, linestyle=":")
+    ax.legend(loc="upper left", frameon=True, framealpha=0.94)
+    fig.tight_layout()
+    fig.savefig(
+        OUT_DIR / "variante3_exacto_vs_heuristica.pdf",
+        format="pdf",
+        bbox_inches="tight",
+        pad_inches=0.06,
+    )
+    plt.close(fig)
+
+
+def figura_6_variante3_escalamiento() -> None:
+    f_vals = N_V3_SCALE * (N_V3_SCALE + M_V3_SCALE)
+    c_heur = constante_mediana(HEUR_V3_SCALE, f_vals)
+    print(f"Fig 6 (Variante 3 escalamiento, f=n*(n+m)): c_heur = {c_heur:.6e}")
+
+    x_curva = np.linspace(N_V3_SCALE.min(), N_V3_SCALE.max(), 200)
+    y_curva = c_heur * x_curva * (2.0 * x_curva + 1.0)
+
+    fig, ax = plt.subplots()
+    ax.plot(
+        N_V3_SCALE,
+        HEUR_V3_SCALE,
+        marker="o",
+        linestyle="-",
+        linewidth=1.4,
+        markersize=6.5,
+        color="#2E7D32",
+        zorder=4,
+        label="Heurística ruta crítica medida (Python)",
+    )
+    ax.plot(
+        x_curva,
+        y_curva,
+        linestyle="--",
+        linewidth=2.0,
+        color="#1F4E79",
+        zorder=3,
+        label=rf"Curva teórica: $c\cdot n(n+m)$ ($c={fmt_sci(c_heur)}$)",
+    )
+
+    ax.set_xlabel(r"Número de etapas, $n$ (DAG paralelo sin cruce, $m = n + 1$)")
+    ax.set_ylabel("Tiempo mediano (ms)")
+    ax.set_title(
+        r"Variante 3 (heurística ruta crítica): contraste contra $O(n(n+m))$"
+    )
+    ax.legend(loc="upper left", frameon=True, framealpha=0.94)
+    fig.tight_layout()
+    fig.savefig(
+        OUT_DIR / "variante3_escalamiento_heuristica.pdf",
+        format="pdf",
+        bbox_inches="tight",
+        pad_inches=0.06,
+    )
+    plt.close(fig)
+
+
 def main() -> None:
     configurar_estilo()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -323,6 +464,8 @@ def main() -> None:
     figura_2_parte2()
     figura_3_variante1()
     figura_4_variante2()
+    figura_5_variante3_exacto_vs_heur()
+    figura_6_variante3_escalamiento()
     print(f"Figuras vectoriales PDF guardadas en: {OUT_DIR}")
 
 

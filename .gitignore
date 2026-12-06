@@ -12,5 +12,7 @@ Test_Data/test_data_*.json
 # Entorno virtual de Python
 .venv
 
-# Notas y documentación auxiliar local
+# Notas, duplicados del enunciado y paquete temporal de Overleaf
 md/
+data-segunda-entrega/
+Informe/proyecto_latex_g3.zip

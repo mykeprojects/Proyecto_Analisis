@@ -115,7 +115,7 @@
 
 Un flujo de trabajo procesa cada solicitud mediante una cadena de $n$ etapas dispuestas en serie. Cada etapa $i\in\{1,\ldots,n\}$ tiene una duración normal $t_i$ y puede acelerarse pagando un costo $c_i$, lo que reduce su duración en $d_i$ unidades de tiempo (con $0\le d_i\le t_i$), sujeto a un presupuesto total $B$. De forma independiente en el modelo base, cada solicitud que atraviesa el flujo puede requerir una auditoría de cumplimiento normativo; como auditar todas las interacciones resulta demasiado costoso, se selecciona el subconjunto mínimo que cubra todas las $r$ categorías de riesgo al menos una vez.
 
-Este informe desarrolla de manera formal y completa el Subproyecto~3 hasta su segunda variante obligatoria, cumpliendo las exigencias metodológicas del enunciado: definición justificada del tamaño de entrada, pruebas de NP-dureza por reducción polinomial en la dirección correcta, deducción explícita paso a paso de la función de eficiencia $T(\cdot)$ para los algoritmos exactos y aproximados, demostración de las cotas de aproximación y validación experimental reproducible. La Parte~1 se desarrolla en la sección~\ref{sec:parte1}, la Parte~2 en la sección~\ref{sec:parte2} y las Variantes~1 y~2 en la sección~\ref{sec:variantes}.
+Este informe desarrolla de manera formal y completa el Subproyecto~3 junto con sus tres variantes obligatorias para equipos de dos integrantes, cumpliendo las exigencias metodológicas del enunciado: definición justificada del tamaño de entrada, pruebas de NP-dureza por reducción polinomial en la dirección correcta, deducción explícita paso a paso de la función de eficiencia $T(\cdot)$ para los algoritmos exactos y aproximados, demostración de las cotas de aproximación o contraejemplos y validación experimental reproducible. La Parte~1 se desarrolla en la sección~\ref{sec:parte1}, la Parte~2 en la sección~\ref{sec:parte2} y las Variantes~1, 2 y~3 en la sección~\ref{sec:variantes}.
 
 \subsubsection*{Notación unificada}
 
@@ -604,7 +604,7 @@ Paso & Candidato & Costo $a_j$ & $a_j / |S_j\setminus C|$ & Categorías nuevas c
 \end{tabular}
 \end{center}
 
-El costo mínimo exacto $a^*$ en las instancias pequeñas se obtiene mediante búsqueda exacta por ramificación y poda (\cd{cobertura_ponderada_exacta} en \cd{weighted_set_cover_and_accelerate_stages.py}), que parte de la solución voraz como cota superior inicial y poda únicamente ramas que demostrablemente no pueden mejorar el óptimo (costo acumulado $\ge$ mejor costo con $a_j>0$, unión de los sufijos restantes insuficiente para cubrir $U$, o candidatos sin categorías nuevas). En \cd{entrada_G3}, el óptimo exacto es $a^*=24$ (\cd{E01_parcial}, \cd{E18_completa}, \cd{E19_completa}, \cd{E20_completa}), dando una razón $25/24\approx 1.0417\le H(4)=\frac{25}{12}\approx 2.0833$. El script reproducible \cd{Informe/correr_variante1.py} contrastó además~\eqref{eq:cota-wsc} en cinco instancias sintéticas pequeñas (\cd{Informe/datos/validacion_cota_variante1.csv}):
+El costo mínimo exacto $a^*$ en las instancias pequeñas se obtiene mediante búsqueda exacta por ramificación y poda (\cd{cobertura_ponderada_exacta}, integrada directamente en \cd{weighted_set_cover.py} y ejecutada automáticamente cuando $n\le 25$, configurable con \cd{--max-exacto}), que parte de la solución voraz como cota superior inicial y poda únicamente ramas que demostrablemente no pueden mejorar el óptimo (costo acumulado $\ge$ mejor costo con $a_j>0$, unión de los sufijos restantes insuficiente para cubrir $U$, o candidatos sin categorías nuevas). En \cd{entrada_G3}, el óptimo exacto es $a^*=24$ (\cd{E01_parcial}, \cd{E18_completa}, \cd{E19_completa}, \cd{E20_completa}), dando una razón $25/24\approx 1.0417\le H(4)=\frac{25}{12}\approx 2.0833$. En el caso de prueba de la segunda entrega \cd{variante_1.json} ($n=10, M=10, r=8, d=3$, traza fija en \cd{Informe/evidencias_segunda_entrega/traza_variante_1.csv}), el voraz obtiene costo $14$ (\cd{E03}, \cd{E01}, \cd{E05}, \cd{E09}) frente al óptimo $a^*=13$ (\cd{E05}, \cd{E01}, \cd{E06}), con razón $14/13\approx 1.0769\le H(3)\approx 1.8333$. El script reproducible \cd{Informe/correr_variante1.py} contrastó además~\eqref{eq:cota-wsc} en cinco instancias sintéticas pequeñas (\cd{Informe/datos/validacion_cota_variante1.csv}):
 
 \begin{center}
 \small
@@ -615,6 +615,7 @@ El costo mínimo exacto $a^*$ en las instancias pequeñas se obtiene mediante b�
 Instancia & $n$ & $M$ & $r$ & $d$ & $a(\Ivor)$ & $a^*$ & Razón & $H(d)$ \\
 \midrule
 \cd{entrada_G3}   & 20 & 35 & 12 & 4 & 25 & 24 & 1.0417 & 2.0833 \\
+\cd{variante_1}   & 10 & 10 &  8 & 3 & 14 & 13 & 1.0769 & 1.8333 \\
 \cd{sintetica_N8} &  8 & 16 &  6 & 5 & 18 & 12 & 1.5000 & 2.2833 \\
 \cd{sintetica_N10}& 10 & 20 &  8 & 5 & 14 & 10 & 1.4000 & 2.2833 \\
 \cd{sintetica_N12}& 12 & 24 &  9 & 5 & 30 & 21 & 1.4286 & 2.2833 \\
@@ -715,7 +716,7 @@ donde el término $c_{\max}-1$ refleja los saltos discretos propios de la mochil
 
 \subsubsection*{Función de eficiencia}
 
-La solución exacta (ramificación y poda acotada por el voraz y sufijos de alcanzabilidad + DP hasta $B$) tiene costo $O(M\cdot r\cdot 2^M + nB)$ en el peor caso (limitada en código a $M\le 60$). La solución híbrida (voraz de Chvátal + DP hasta $B$) tiene eficiencia
+La solución exacta (ramificación y poda acotada por el voraz y sufijos de alcanzabilidad + DP hasta $B$ con reconstrucción de etapas en $O(n)$) tiene costo $O(M\cdot r\cdot 2^M + nB)$ en el peor caso (ejecutada automáticamente en código cuando $n\le 25$, configurable con \cd{--max-exacto}). La solución híbrida (voraz de Chvátal + DP hasta $B$) tiene eficiencia
 \begin{equation}
 T_{\text{conj}}^{\text{híb}}(n,M,r,B) = O\bigl(M\cdot r\cdot\min(M,r) + nB\bigr),
 \label{eq:t-var2}
@@ -724,7 +725,7 @@ con espacio $\Theta(nB + M + \sum|S_j| + r)$. Sobre la familia del generador ($M
 
 \subsubsection*{Validación experimental de la Variante 2}
 
-El script reproducible \cd{Informe/correr_variante2.py} evaluó los tres escenarios sobre $DP[n][\cdot]$ en \cd{entrada_G3} ($B=100$) y cinco instancias sintéticas pequeñas (\cd{Informe/datos/comparacion_variante2.csv}):
+El script reproducible \cd{Informe/correr_variante2.py} evaluó los tres escenarios sobre $DP[n][\cdot]$ en \cd{entrada_G3} ($B=100$) y cinco instancias sintéticas pequeñas (\cd{Informe/datos/comparacion_variante2.csv}), a las que se suma el caso de prueba de la segunda entrega \cd{variante_2.json} ($B=30$, traza en \cd{Informe/evidencias_segunda_entrega/traza_variante_2.csv}):
 
 \begin{center}
 \footnotesize
@@ -736,6 +737,7 @@ El script reproducible \cd{Informe/correr_variante2.py} evaluó los tres escenar
 Instancia & $B$ & $a^*$ & $a(\Ivor)$ & $b^*$ & $b_V$ & $b_{\text{PC}}$ & $R^*$ & $R_V$ & $\Delta R$ (\%) & $\Delta R_{\text{PC}}$ \\
 \midrule
 \cd{entrada_G3}    & 100 & 24 & 25 & 76 & 75 & 50 & 58 & 57 & 1 (1.72\,\%)  & 20 \\
+\cd{variante_2}    &  30 &  7 & 10 & 23 & 20 & 15 & 31 & 27 & 4 (12.90\,\%) & 11 \\
 \cd{sintetica_N8}  &  33 & 12 & 18 & 21 & 15 &  5 & 25 & 18 & 7 (28.00\,\%) & 18 \\
 \cd{sintetica_N10} &  49 & 10 & 14 & 39 & 35 & 26 & 38 & 32 & 6 (15.79\,\%) & 13 \\
 \cd{sintetica_N12} &  62 & 21 & 30 & 41 & 32 & 14 & 42 & 34 & 8 (19.05\,\%) & 28 \\
@@ -745,9 +747,9 @@ Instancia & $B$ & $a^*$ & $a(\Ivor)$ & $b^*$ & $b_V$ & $b_{\text{PC}}$ & $R^*$ &
 \end{tabular}
 \end{center}
 
-En \cd{entrada_G3}, el exceso $\Delta a=1$ produce una pérdida real de apenas $\Delta R=1$ unidad (1.72\,\% sobre $R^*=58$), muy inferior a la pérdida máxima teórica $\Delta R_{\text{PC}}=20$ (34.48\,\%) cuando $H(4)\cdot a^*=50$ ($b_{\text{PC}}=50$, $R_{\text{PC}}=38$). En todas las instancias la pérdida empírica se ubicó ampliamente por debajo de $\Delta R_{\text{PC}}$, con razón $\Delta R/\Delta a\in[0.89,1.50]$.
+En \cd{entrada_G3}, el exceso $\Delta a=1$ produce una pérdida real de apenas $\Delta R=1$ unidad (1.72\,\% sobre $R^*=58$), muy inferior a la pérdida máxima teórica $\Delta R_{\text{PC}}=20$ (34.48\,\%) cuando $H(4)\cdot a^*=50$ ($b_{\text{PC}}=50$, $R_{\text{PC}}=38$). En \cd{variante_2.json}, el voraz gasta $a(\Ivor)=10$ (\cd{E03}, \cd{E01}, \cd{E02}) frente al óptimo $a^*=7$ (\cd{E01}, \cd{E02}), reduciendo el presupuesto de mochila de $23$ a $20$ (aceleración de \cd{E01}--\cd{E05} en vez de \cd{E01}--\cd{E06}) con pérdida real $\Delta R=4$ (12.90\,\%) frente a $\Delta R_{\text{PC}}=11$. En todas las instancias la pérdida empírica se ubicó ampliamente por debajo de $\Delta R_{\text{PC}}$, con razón $\Delta R/\Delta a\in[0.89,1.50]$.
 
-Para el escalamiento de la solución híbrida en los seis tamaños grandes (\cd{Informe/datos/tiempos_variante2.csv}):
+Para el escalamiento de la solución híbrida en los seis tamaños grandes (\cd{Informe/datos/tiempos_variante2.csv}) —donde la cobertura exacta $a^*$ resulta intratable y se omite (en código para $n>25$), reportándose únicamente la solución basada en el voraz sin comparación contra $a^*$—:
 
 \begin{center}
 \small
@@ -774,14 +776,163 @@ $n$ & $B$ & $a(\Ivor)$ & $b_V$ & Reducción & Voraz (ms) & DP (ms) & Total (ms) 
     \label{fig:var2-hibrido}
 \end{figure}
 
-La Figura~\ref{fig:var2-hibrido} contrasta el tiempo total medido contra la curva teórica $c\cdot n^2$ (exponente empírico $2.10$) y muestra que la tabla DP aporta de forma constante cerca del 75\,\% del costo total. El crecimiento $\Theta(n^2)$ de esta curva corresponde a la familia generada —donde el voraz opera sobre conjuntos de 2 a 5 categorías y el presupuesto conjunto cumple $B=\Theta(n)$—, y no al peor caso general $O\bigl(M\cdot r\cdot\min(M,r)+nB\bigr)$.
+La Figura~\ref{fig:var2-hibrido} contrasta el tiempo total medido contra la curva teórica $c\cdot n^2$ (exponente empírico $2.10$ entre $n=250$ y $n=3000$) y confirma que el llenado de la tabla DP concentra de forma constante alrededor del 75\,\% del costo total (72.9\,\% a 76.6\,\%). El crecimiento $\Theta(n^2)$ de esta curva corresponde a la familia generada —donde el voraz opera sobre conjuntos de 2 a 5 categorías y el presupuesto conjunto cumple $B=\Theta(n)$—, y no al peor caso general $O\bigl(M\cdot r\cdot\min(M,r)+nB\bigr)$.
 
-El exponente empírico total ($n=250$ a $n=3000$) es $2.10$, confirmando la complejidad $\Theta(n^2)$ de~\eqref{eq:t-var2} sobre la familia del generador, con el llenado de la tabla DP concentrando de forma constante alrededor del 75\,\% del tiempo total (72.9\,\% a 76.6\,\%).
+\subsection{Variante 3: Etapas en paralelo sin cruce (DAG)}
+\label{sec:var3}
+
+\subsubsection*{Formalización, tamaño de la entrada y NP-dureza}
+
+Implementada en \cd{Algorithms/AlgorithmsPy/dag_aceleration.py}, \cd{dag_heuristicas_bb.py} y \cd{dag_comparativa.py}, esta variante generaliza la Parte~1 reemplazando la cadena lineal por un grafo acíclico dirigido (DAG) $G=(V,E)$ con $|V|=n$ etapas y $|E|=m$ aristas de precedencia (en particular, topologías paralelo sin cruce donde ramas independientes divergen y vuelven a converger sin aristas cruzadas). Cada etapa $u\in V$ tiene duración normal $t_u\in\mathbb{Z}_{>0}$, costo de aceleración $c_u\in\mathbb{Z}_{>0}$ y reducción $d_u\in\mathbb{Z}$ ($0\le d_u < t_u$). Dado un presupuesto entero $B\ge 0$ y una decisión binaria $x\in\{0,1\}^{n}$, la duración efectiva de $u$ es $t_u(x)=t_u-d_u x_u$ y la duración total del flujo está determinada por el camino dirigido más largo (ruta crítica):
+\begin{equation}
+\min_{x\in\{0,1\}^{n}} D(x) \;=\; \max_{P\in\mathcal{P}(G)} \sum_{u\in P} (t_u - d_u x_u)
+\quad\text{sujeto a}\quad
+\sum_{u\in V} c_u x_u \le B,
+\label{eq:obj-dag}
+\end{equation}
+donde $\mathcal{P}(G)$ denota el conjunto de todos los caminos dirigidos en $G$.
+
+El tamaño de entrada es la terna $(n,m,B)$, porque las $n$ etapas, las $m$ aristas de precedencia y el presupuesto $B$ varían de forma independiente. Su longitud en bits es
+\begin{equation}
+\Theta\Bigl(n + m + \sum_{u=1}^{n}\bigl(\log_2(t_u+2)+\log_2(c_u+2)+\log_2(d_u+2)\bigr) + \log_2(B+2)\Bigr).
+\label{eq:tamano-dag}
+\end{equation}
+
+En cuanto a complejidad, el problema contiene como caso particular la aceleración de una cadena ($m=n-1$, una única ruta), donde $D(x)=\sum_{u=1}^{n} t_u - \sum_{u=1}^{n} d_u x_u$ y minimizar $D(x)$ equivale exactamente a la Mochila 0/1 de la Parte~1; por tanto, hereda inmediatamente la NP-dureza débil. Más aún, sobre redes de proyecto generales (DAGs), el problema discreto de compromiso tiempo--costo (\emph{Discrete Time--Cost Tradeoff Problem}, DTCTP) es \textbf{fuertemente NP-difícil} incluso con costos y duraciones polinomialmente acotados (De et al., 1997~\cite{de1997}), por lo que no admite un algoritmo pseudopolinomial en $B$ salvo que $\text{P}=\text{NP}$.
+
+\subsubsection*{Evaluación de la ruta más larga en \texorpdfstring{$O(n+m)$}{O(n+m)} y desempate lexicográfico}
+
+Fijada una asignación $x\in\{0,1\}^{n}$, primero se verifica que $G$ es acíclico y se obtiene un orden topológico mediante el algoritmo de Kahn en tiempo $\Theta(n+m)$. A continuación, la duración máxima desde cada nodo $u$ hasta un sumidero satisface la recurrencia sobre el orden topológico inverso:
+\begin{equation}
+L(u) \;=\; t_u(x) + \begin{cases}
+0 & \text{si } \mathrm{succ}(u)=\emptyset, \\
+\max_{v\in\mathrm{succ}(u)} L(v) & \text{si } \mathrm{succ}(u)\neq\emptyset,
+\end{cases}
+\qquad
+D(x) = \max_{u\in V} L(u).
+\label{eq:dp-dag}
+\end{equation}
+
+Cuando existen múltiples rutas críticas de igual duración máxima $D(x)$, se requiere devolver la ruta \textbf{lexicográficamente menor} según el orden de los índices de las etapas. Evaluar~\eqref{eq:dp-dag} en orden topológico inverso permite garantizarlo exactamente en $O(n+m)$: entre todos los sucesores $v\in\mathrm{succ}(u)$ que alcanzan el máximo $L(v)$, toda ruta que continúe por $v_1$ precede lexicográficamente a cualquiera que continúe por $v_2$ siempre que $v_1 < v_2$, con independencia del resto del sufijo; por inducción, elegir en cada $u$ el sucesor máximo de menor índice y empezar en el nodo $s\in\arg\max_{u} L(u)$ de menor índice reconstruye la ruta crítica global lexicográficamente menor visitando cada vértice y cada arista una sola vez.
+
+\subsubsection*{Algoritmos exactos y heurística iterativa: deducción de \texorpdfstring{$T(n,m)$}{T(n,m)}}
+
+\begin{enumerate}
+    \item \textbf{Enumeración exacta de subconjuntos} (\cd{enumeracion_exacta_subconjuntos} en \cd{dag_aceleration.py}): recorre los $2^{n}$ vectores $x\in\{0,1\}^{n}$, calcula su costo en $O(n)$ y, cuando $\sum c_u x_u \le B$, evalúa~\eqref{eq:dp-dag} en $\Theta(n+m)$, desempatando duraciones óptimas iguales por menor costo usado. Su eficiencia es
+    \begin{equation}
+    T_{\text{ex}}(n,m) = O\bigl(2^{n}(n+m)\bigr), \qquad S(n,m) = \Theta(n+m).
+    \label{eq:t-dag-ex}
+    \end{equation}
+    \item \textbf{Ramificación y poda exacta} (\cd{branch_and_bound_dag} en \cd{dag_heuristicas_bb.py}): parte de una cota superior inicial heurística, ordena las variables por $(d_u,-c_u)$ descendente y poda cada rama por presupuesto restante ($c_u > B_{\text{rest}}$) y mediante una cota inferior topológica admisible $L_{\text{opt}}(k,B_{\text{rest}})$ obtenida evaluando el DAG al acelerar simultáneamente todas las etapas restantes con $c_j\le B_{\text{rest}}$. Dado que toda compleción factible es subconjunto de esa aceleración optimista y $D(x)$ es monótona no creciente en $x$, se cumple $L_{\text{opt}}\le D(x')$ para cualquier compleción factible $x'$; podando estrictamente cuando $L_{\text{opt}} > D_{\text{mejor}}$ se garantiza tanto la duración óptima $D^*$ como el menor costo usado en caso de empate. Su peor caso sigue siendo $O\bigl(2^{n}(n+m)\bigr)$, pero reduce drásticamente el árbol explorado.
+    \item \textbf{Heurística iterativa sobre la ruta crítica} (\cd{heuristica_ruta_critica} en \cd{dag_aceleration.py}): inicializa $x=\mathbf{0}$ y $B_{\text{rest}}=B$. En cada iteración:
+    \begin{itemize}
+        \item recalcula la ruta crítica lexicográficamente menor $P^*$ mediante~\eqref{eq:dp-dag} en $\Theta(n+m)$;
+        \item recorre las $|P^*|\le n$ etapas de $P^*$ que aún no se aceleran y cumplen $c_u\le B_{\text{rest}}$, y elige la que maximiza exactamente (en aritmética racional) la razón $d_u/c_u$; en caso de empate elige mayor $d_u$, y si persiste el empate, menor índice de etapa ($O(n)$ operaciones);
+        \item fija $x_{u^*}\leftarrow 1$, descuenta $c_{u^*}$ de $B_{\text{rest}}$ y repite hasta que ninguna etapa crítica quepa en $B_{\text{rest}}$.
+    \end{itemize}
+    Como cada iteración acelera una etapa nueva de $V$, el ciclo ejecuta a lo sumo $n$ vueltas; cada vuelta cuesta $\Theta(n+m)$ para la DP y $O(n)$ para seleccionar el máximo sin ordenamiento, de modo que:
+    \begin{equation}
+    T_{\text{heur}}(n,m) = O\bigl(n(n+m)\bigr), \qquad S(n,m) = \Theta(n+m).
+    \label{eq:t-dag-heur}
+    \end{equation}
+    Complementariamente, \cd{dag_heuristicas_bb.py} incluye una heurística de ganancia efectiva y holgura (CPM) que prueba cada etapa factible en cada paso con costo $O\bigl(n^{2}(n+m)\bigr)$, útil como referencia de mayor precisión en instancias pequeñas.
+\end{enumerate}
+
+\subsubsection*{Caso de control (contraejemplo oficial) y consistencia sobre cadenas}
+
+A diferencia de la Parte~1, la heurística sobre ruta crítica \textbf{no garantiza optimalidad} porque elegir localmente la mayor razón $d_u/c_u$ puede consumir presupuesto en una etapa de menor impacto global e impedir acelerar una etapa más costosa pero decisiva. El caso de control oficial de la Variante~3 (\cd{Test_Data/caso_control_variante_3.json}, también ejecutable con \cd{dag_aceleration.py --contraejemplo}) define el grafo paralelo sin cruce con aristas $A\to B$, $A\to C$, $B\to C$ y $C\to D$, índices en el orden $A,B,C,D$ y presupuesto $B=4$:
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}crrrr@{}}
+\toprule
+\rowcolor{moradopastel}
+Etapa & $t_i$ & $c_i$ & $d_i$ & Razón $d_i/c_i$ \\
+\midrule
+$A$ & 10 & 6 &  2 & $1/3$  \\
+$B$ & 11 & 1 &  4 & $4$    \\
+$C$ & 12 & 4 & 11 & $11/4$ \\
+$D$ &  6 & 5 &  4 & $4/5$  \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Sin acelerar, la ruta crítica es $A\to B\to C\to D$ con duración $39$ (frente a $28$ de $A\to C\to D$). Con $B=4$ solo caben $B$ o $C$: la heurística elige $\{B\}$ (razón $4 > 11/4$, costo $1$), reduce la duración a $35$ y se detiene porque ninguna etapa restante cabe en $B_{\text{rest}}=3$. La enumeración exacta (y Branch \& Bound) elige $\{C\}$ (costo $4$), logrando duración óptima $28$ (traza fija en \cd{Informe/evidencias_segunda_entrega/traza_caso_control_tabla_4_1.csv}). De igual modo, en el caso de prueba de 10 nodos \cd{variante_3.json} ($m=11, B=20$, tres ramas paralelas sin cruce entre \cd{E01} y \cd{E10}), la heurística obtiene duración $57$ frente al óptimo $48$ (brecha $+9$).
+
+Por otra parte, para comprobar la consistencia con la primera entrega sobre una cadena pura, se ejecutó la misma implementación DAG sobre \cd{entrada_G3_mochila_20_nodos.json} ($n=20, m=19, B=72$, \cd{Informe/datos/verificacion_cadena_mochila.csv}): la ruta más larga base coincide exactamente con la suma de duraciones ($501$), y tanto la DP de Mochila 0/1 como la enumeración exacta DAG, Branch \& Bound y la heurística obtienen exactamente la misma duración mínima ($446$, reducción $55$) y el mismo costo ($72/72$); la DP, B\&B y la heurística eligen $\{\cd{E02},\cd{E03},\cd{E04},\cd{E06},\cd{E08},\cd{E12}\}$, mientras la enumeración devuelve el subconjunto co-óptimo equivalente $\{\cd{E03},\cd{E06},\cd{E08},\cd{E12},\cd{E16},\cd{E18}\}$ (pues \cd{E02}/\cd{E18} comparten $(c,d)=(12,9)$ y \cd{E04}/\cd{E16} comparten $(16,12)$).
+
+\subsubsection*{Validación experimental de la Variante 3}
+
+El script reproducible \cd{Informe/correr_variante3.py} comparó los cuatro métodos sobre el caso de control oficial, las dos instancias de referencia y seis DAGs sintéticos paralelo sin cruce (3 ramas independientes entre \cd{E01} y \cd{En}, $m=n+1$, semillas \cd{20261105 + n}, datos en \cd{Informe/datos/comparacion_variante3.csv}):
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\toprule
+\rowcolor{moradopastel}
+Instancia & $n$ & $m$ & $B$ & Base & $D^*$ & $t_{\text{ex}}$ (ms) & $t_{\text{B\&B}}$ (ms) & Nodos & $D_{\text{RC}}$ (brecha) & $D_{\text{GH}}$ (brecha) \\
+\midrule
+\cd{control_tabla_4_1} &  4 &  4 &  4 &  39 &  28 &    0.03 &  0.09 &    6 &  35 (+7)  &  35 (+7) \\
+\cd{variante_3}        & 10 & 11 & 20 &  69 &  48 &    2.21 &  1.25 &   60 &  57 (+9)  &  52 (+4) \\
+\cd{entrada_G3_dag_20} & 20 & 29 & 72 & 286 & 234 & 1647.70 & 28.42 &  965 & 250 (+16) & 237 (+3) \\
+\cd{sintetica_dag_N8}  &  8 &  9 & 16 &  87 &  73 &    0.37 &  0.41 &   17 &  75 (+2)  &  73 (+0) \\
+\cd{sintetica_dag_N10} & 10 & 11 & 22 & 110 &  88 &    1.42 &  1.20 &   59 &  88 (+0)  &  88 (+0) \\
+\cd{sintetica_dag_N12} & 12 & 13 & 31 & 121 & 100 &    5.97 &  2.28 &  106 & 101 (+1)  & 100 (+0) \\
+\cd{sintetica_dag_N14} & 14 & 15 & 36 & 133 &  96 &   25.31 &  1.25 &   30 &  96 (+0)  &  96 (+0) \\
+\cd{sintetica_dag_N16} & 16 & 17 & 41 & 162 & 136 &  103.27 &  9.12 &  409 & 136 (+0)  & 137 (+1) \\
+\cd{sintetica_dag_N18} & 18 & 19 & 47 & 179 & 156 &  416.69 & 25.74 & 1026 & 156 (+0)  & 156 (+0) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+En las nueve instancias, Branch \& Bound coincidió exactamente con la enumeración completa tanto en duración mínima $D^*$ como en costo usado, logrando aceleraciones de $16.2\times$ en $n=18$ ($416.69\text{ ms}\to 25.74\text{ ms}$) y de $58.0\times$ en \cd{entrada_G3_dag_20} ($1647.70\text{ ms}\to 28.42\text{ ms}$, explorando apenas 965 nodos con 90 podas por presupuesto y 434 por cota). La heurística de ruta crítica respondió siempre en menos de $0.14\text{ ms}$, alcanzando el óptimo en cuatro de las seis sintéticas y presentando brechas de $+1$ a $+16$ en los casos con mayor competencia entre ramas paralelas.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figuras/variante3_exacto_vs_heuristica.pdf}
+    \caption{Variante~3 en instancias pequeñas (DAGs paralelo sin cruce, $m=n+1$): contraste de la enumeración exacta contra su curva teórica $c\cdot 2^{n}(n+m)$ junto con Branch \& Bound y las dos heurísticas en escala logarítmica.}
+    \label{fig:var3-exacto}
+\end{figure}
+
+La Figura~\ref{fig:var3-exacto} evidencia la explosión exponencial de la enumeración exacta —ajustada estrechamente por $c\cdot 2^{n}(n+m)$— frente a la poda topológica de Branch \& Bound y a los tiempos submilisegundo de la heurística de ruta crítica. Para verificar la cota polinomial~\eqref{eq:t-dag-heur} en tamaños grandes, se midió la heurística de ruta crítica y la DP de ruta más larga en seis tamaños paralelo sin cruce ($n\in\{100,250,500,1000,1500,2000\}$, $m=n+1$, semillas \cd{20261105 + n}, mediana de 3 repeticiones, \cd{Informe/datos/tiempos_variante3.csv}):
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+\rowcolor{moradopastel}
+$n$ & $m$ & $B$ & Base & Final & Acel. & DP $O(n+m)$ (ms) & Heurística (ms) & $t/\bigl(n(n+m)\bigr)$ (ns) \\
+\midrule
+ 100 &  101 &  277 &   732 &   597 &  43 & 0.026 &    3.325 & 165.43 \\
+ 250 &  251 &  643 &  1830 &  1529 & 102 & 0.065 &   19.150 & 152.90 \\
+ 500 &  501 & 1298 &  3543 &  2947 & 202 & 0.133 &   75.479 & 150.81 \\
+1000 & 1001 & 2645 &  7038 &  5907 & 406 & 0.260 &  263.277 & 131.57 \\
+1500 & 1501 & 3846 & 10612 &  8917 & 600 & 0.364 &  583.841 & 129.70 \\
+2000 & 2001 & 5329 & 14105 & 11805 & 804 & 0.427 & 1152.787 & 144.06 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figuras/variante3_escalamiento_heuristica.pdf}
+    \caption{Validación experimental de la Variante~3 (heurística iterativa sobre ruta crítica en Python): tiempo mediano en seis tamaños de DAG paralelo sin cruce ($m=n+1$) frente a la curva teórica $t_{\text{teórico}}=c\cdot n(n+m)$.}
+    \label{fig:var3-escalamiento}
+\end{figure}
+
+Como muestra la Figura~\ref{fig:var3-escalamiento}, la heurística sigue de cerca la curva teórica $c\cdot n(n+m)$ con exponente empírico $1.95$ entre $n=100$ y $n=2000$ (cociente máx/mín de $t/(n(n+m))$ igual a $1.28$ sobre un factor de $400\times$ en $n(n+m)$), mientras la DP de ruta más larga escala linealmente de $0.026$ a $0.427\text{ ms}$, confirmando~\eqref{eq:dp-dag} y~\eqref{eq:t-dag-heur}.
 
 \begin{thebibliography}{9}
 
 \bibitem{chvatal1979}
 Chvátal, V. (1979). A greedy heuristic for the set-covering problem. \emph{Mathematics of Operations Research}, 4(3), 233--235.
+
+\bibitem{de1997}
+De, P., Dunne, E. J., Ghosh, J. B., y Wells, C. E. (1997). Complexity of the discrete time--cost tradeoff problem for project networks. \emph{Operations Research}, 45(2), 302--306.
 
 \bibitem{johnson1974}
 Johnson, D. S. (1974). Approximation algorithms for combinatorial problems. \emph{Journal of Computer and System Sciences}, 9(3), 256--278.

@@ -29,11 +29,12 @@ def _ruta_critica_desde_aceleradas(
     preds: List[List[int]],
     topo: List[int],
     etapas_aceleradas: List[str],
+    succs: Optional[List[List[int]]] = None,
 ) -> List[str]:
     """Obtiene la ruta crítica resultante dado el conjunto de IDs acelerados."""
     sel = set(etapas_aceleradas)
     acelerados = [1 if nid in sel else 0 for nid in ids]
-    _, ruta = ruta_mas_larga_dag(etapas, ids, preds, topo, acelerados)
+    _, ruta = ruta_mas_larga_dag(etapas, ids, preds, topo, acelerados, succs)
     return ruta
 
 
@@ -215,7 +216,7 @@ def ejecutar_comparativa(
         etapas, flujo
     )
     dur_base, ruta_base = ruta_mas_larga_dag(
-        etapas, ids, preds, topo, [0] * n
+        etapas, ids, preds, topo, [0] * n, succs
     )
 
     ejecutar_exactos = max_exacto == 0 or n <= max_exacto
@@ -224,23 +225,23 @@ def ejecutar_comparativa(
 
     if ejecutar_exactos:
         res_exacto_enum = enumeracion_exacta_subconjuntos(
-            etapas, ids, preds, topo, presupuesto
+            etapas, ids, preds, topo, presupuesto, succs
         )
         res_bb = branch_and_bound_dag(
             etapas, ids, preds, succs, topo, presupuesto
         )
         res_bb["ruta_critica"] = _ruta_critica_desde_aceleradas(
-            etapas, ids, preds, topo, res_bb["etapas_aceleradas"]
+            etapas, ids, preds, topo, res_bb["etapas_aceleradas"], succs
         )
 
     res_heur_rc = heuristica_ruta_critica(
-        etapas, ids, idx_map, preds, topo, presupuesto
+        etapas, ids, idx_map, preds, topo, presupuesto, succs
     )
     res_heur_gh = heuristica_ganancia_holgura(
         etapas, ids, preds, succs, topo, presupuesto
     )
     res_heur_gh["ruta_critica"] = _ruta_critica_desde_aceleradas(
-        etapas, ids, preds, topo, res_heur_gh["etapas_aceleradas"]
+        etapas, ids, preds, topo, res_heur_gh["etapas_aceleradas"], succs
     )
 
     if ruta_csv_salida:

@@ -16,23 +16,42 @@ Proyecto_ADAG3/
 │   │   ├── 0_1_knapsack.cpp       # Mochila 0/1 (Programación Dinámica) en C++
 │   │   └── set_cover.cpp          # Cobertura de Conjuntos (Voraz) en C++
 │   ├── AlgorithmsPy/
-│   │   ├── 0_1_knapsack.py        # Mochila 0/1 (Programación Dinámica) en Python
-│   │   └── set_cover.py           # Cobertura de Conjuntos (Voraz + Fuerza Bruta) en Python
+│   │   ├── acceleration_stages.py # Mochila 0/1 (Programación Dinámica) en Python
+│   │   ├── set_cover.py           # Cobertura de Conjuntos (Voraz + Fuerza Bruta n <= 25) en Python
+│   │   ├── weighted_set_cover.py  # Variante 1: Cobertura ponderada (Chvátal + B&B n <= 25)
+│   │   ├── weighted_set_cover_and_accelerate_stages.py # Variante 2: Presupuesto conjunto
+│   │   ├── dag_aceleration.py     # Variante 3: Ruta más larga O(n+m), exacto y heurística ruta crítica
+│   │   ├── dag_heuristicas_bb.py  # Variante 3: Heurística ganancia/holgura y Branch & Bound exacto
+│   │   └── dag_comparativa.py     # Variante 3: Ejecución y exportación comparativa en CSV
 │   └── DataGenerator/
 │       └── data_generator.py      # Generador de instancias sintéticas en formato JSON
 ├── Test_Data/                     # Directorio de conjuntos de datos de entrada (.json)
 │   ├── entrada_G3_mochila_20_nodos.json
-│   └── test_data_YYYYMMDD_HHMMSS_ffffff.json
+│   ├── entrada_G3_dag_20_nodos.json
+│   ├── caso_control_variante_3.json
+│   ├── variante_1.json
+│   ├── variante_2.json
+│   └── variante_3.json
 ├── Informe/
-│   ├── informe_grupo03.tex        # Informe corregido
-│   └── caso_docente/              # Salida fija de entrada_G3 (tiempos, traza DP, costos, auditoría)
+│   ├── proyecto_latex_g3/
+│   │   ├── main.tex               # Fuente LaTeX unificado (Base + Variantes 1, 2 y 3)
+│   │   ├── logoU.jpg              # Escudo institucional
+│   │   └── figuras/               # Generador y 6 figuras vectoriales PDF
+│   ├── Informe_Proyecto_Análisis_2026_02.pdf
+│   ├── caso_docente/              # Salida fija de entrada_G3 (tiempos, traza DP, costos, auditoría)
+│   ├── datos/                     # Mediciones reproducibles en CSV (semilla 20261105 + n)
+│   └── evidencias_segunda_entrega/# Trazas CSV y log de consola de los controles y variantes
 └── Results/                       # Directorio de salida generado automáticamente (.csv)
     ├── ResultsCpp/
     │   ├── Aceleracion/           # Resultados de 0_1_knapsack.cpp
     │   └── SetCover/              # Resultados de set_cover.cpp
     └── ResultsPy/
-        ├── Aceleracion/           # Resultados de 0_1_knapsack.py
-        └── SetCover/              # Resultados de set_cover.py
+        ├── Aceleracion/           # Resultados de acceleration_stages.py
+        ├── SetCover/              # Resultados de set_cover.py
+        ├── WeightedSetCover/      # Resultados de weighted_set_cover.py
+        ├── WeightedSetCoverAceleracion/ # Resultados de weighted_set_cover_and_accelerate_stages.py
+        ├── DagAceleracion/        # Resultados de dag_aceleration.py
+        └── DagComparativa/        # Resultados de dag_comparativa.py
 ```
 
 ---
@@ -298,4 +317,49 @@ Más allá de que ambas implementaciones ejecutan la misma lógica algorítmica 
 3. **Mantenibilidad y Expresividad vs. Control de Bajo Nivel:**
    * **Python** permite expresar el algoritmo de Mochila 0/1 en 245 líneas y Set Cover (incluyendo fuerza bruta) en 207 líneas, con manejo nativo de JSON y CSV (`csv.DictWriter`).
    * **C++** requiere mayor verbosidad (385 líneas para Mochila 0/1 y 289 líneas para Set Cover) debido a la definición explícita de tipos (`struct`), el formateo manual de flujos (`std::ostringstream`, `std::ifstream`) y la extracción manual de campos JSON, a cambio de ofrecer control total sobre el uso de memoria y un tiempo de respuesta de microsegundos o pocos milisegundos incluso en instancias masivas.
+
+---
+
+## 8. Actualización de Segunda Entrega: Formatos y Módulos Nuevos (G3 · 2 integrantes)
+
+Todos los módulos de la segunda entrega se implementaron en Python usando exclusivamente la biblioteca estándar (`argparse`, `collections`, `csv`, `datetime`, `fractions`, `itertools`, `json`, `pathlib`, `sys`, `time`), conservando intactos los ejecutables y resultados de la primera entrega.
+
+### 8.1. Extensiones en el formato JSON de entrada
+
+Además de los bloques de la primera entrega, los módulos nuevos consumen los siguientes campos (cuando están presentes en el archivo de `Test_Data/`):
+
+* **`parametros.presupuesto_conjunto_aceleracion_y_auditoria`** *(entero $\ge 0$)*: presupuesto único $B$ usado por la Variante 2 para cubrir simultáneamente auditoría y aceleración.
+* **`etapas[i].variaciones_auditoria`** *(lista de `{id, costo, riesgos_cubiertos}`)*: modalidades de auditoría con costo positivo $a_j > 0$. Si una entrada omite este arreglo, los módulos de Variantes 1 y 2 toman automáticamente como respaldo **`etapas[i].costo_auditoria`** junto con **`etapas[i].riesgos_cubiertos_auditoria_completa`**.
+* **`flujo`** *(lista de `{origen, destino}`)*: en la Variante 3 define un grafo acíclico dirigido (DAG) general o paralelo sin cruce (no necesariamente una cadena secuencial). La presencia de ciclos se detecta al construir el orden topológico (Kahn) y aborta con `ValueError`.
+
+### 8.2. Módulos nuevos y formatos de salida CSV
+
+1. **Variante 1 — Cobertura ponderada por costo ([`weighted_set_cover.py`](Algorithms/AlgorithmsPy/weighted_set_cover.py)):**
+   * **Algoritmos:** verificación de factibilidad en $O(Mr)$, voraz de Chvátal (`cobertura_ponderada_voraz`, minimizando $a_j/|S_j\setminus C|$ en $O(Mr\min(M,r))$) y Branch & Bound exacto (`cobertura_ponderada_exacta`, activado automáticamente cuando $n \le 25$, configurable mediante `--max-exacto`).
+   * **Uso:** `python Algorithms/AlgorithmsPy/weighted_set_cover.py <archivo.json> [-o salida.csv] [--max-exacto 25]`.
+   * **Salida CSV (`Results/ResultsPy/WeightedSetCover/`):** registra la traza completa de cada elección con columnas `metodo`, `orden_seleccion`, `id_candidato`, `etapa`, `modalidad`, `costo`, `costo_unitario`, `nuevos_riesgos_cubiertos`, `cantidad_nuevos_riesgos`, `costo_acumulado`, `costo_total_metodo`, `tiempo_ms`, `observacion`.
+
+2. **Variante 2 — Presupuesto conjunto ([`weighted_set_cover_and_accelerate_stages.py`](Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py)):**
+   * **Algoritmos:** combina la cobertura ponderada (voraz y, si $n \le 25$, exacta $a^*$) con una **única** tabla de programación dinámica `mochila_aceleracion_dp` hasta $B$, consultando `DP[n][B - a*]`, `DP[n][B - a_voraz]` y `DP[n][max(0, floor(B - H(d)*a*))]`, reconstruyendo en $O(n)$ las etapas aceleradas (`reconstruir_etapas_aceleradas`) y reportando la pérdida experimental $\Delta R$ frente al peor caso teórico.
+   * **Uso:** `python Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py <archivo.json> [-o salida.csv] [--max-exacto 25]`.
+   * **Salida CSV (`Results/ResultsPy/WeightedSetCoverAceleracion/`):** filas `exacto`, `voraz` y `peor_caso_teorico` con columnas `escenario`, `presupuesto_conjunto_B`, `costo_auditoria`, `seleccion_auditoria`, `presupuesto_mochila`, `etapas_aceleradas`, `costo_aceleracion_usado`, `reduccion_tiempo`, `perdida_vs_exacto`, `H_d`, `observacion`.
+
+3. **Variante 3 — Paralelo sin cruce / DAG ([`dag_aceleration.py`](Algorithms/AlgorithmsPy/dag_aceleration.py), [`dag_heuristicas_bb.py`](Algorithms/AlgorithmsPy/dag_heuristicas_bb.py) y [`dag_comparativa.py`](Algorithms/AlgorithmsPy/dag_comparativa.py)):**
+   * **Evaluación en $O(n+m)$ (`ruta_mas_larga_dag`):** DP en orden topológico inverso que devuelve la duración máxima y, ante empates entre varias rutas críticas, selecciona la ruta **lexicográficamente menor según el orden de los índices**.
+   * **Heurística de ruta crítica en $O(n(n+m))$ (`heuristica_ruta_critica`):** en cada iteración recalcula la ruta crítica y acelera la etapa crítica factible con mayor razón exacta $d_i/c_i$ (`fractions.Fraction`); si empatan, mayor $d_i$; y si persiste el empate, **menor índice**.
+   * **Exactos y heurística complementaria:** `enumeracion_exacta_subconjuntos` ($O(2^n(n+m))$), `branch_and_bound_dag` (poda por presupuesto y cota inferior topológica admisible con desempate estricto `>` para conservar el menor costo) y `heuristica_ganancia_holgura` ($O(n^2(n+m))$ vía CPM).
+   * **Uso:**
+     ```powershell
+     python Algorithms/AlgorithmsPy/dag_comparativa.py caso_control_variante_3.json
+     python Algorithms/AlgorithmsPy/dag_aceleration.py --contraejemplo
+     python Algorithms/AlgorithmsPy/dag_comparativa.py variante_3.json
+     python Algorithms/AlgorithmsPy/dag_comparativa.py entrada_G3_mochila_20_nodos.json
+     ```
+   * **Salida CSV (`Results/ResultsPy/DagAceleracion/` y `Results/ResultsPy/DagComparativa/`):** consolida `base`, `exacto_enumeracion`, `exacto_branch_and_bound`, `heuristica_ruta_critica` y `heuristica_ganancia_holgura` con `duracion_final`, `reduccion_lograda`, `costo_usado`, `etapas_aceleradas`, `ruta_critica_final`, `tiempo_ms`, `brecha_vs_exacto`, `es_optima`, métricas de nodos/podas de B&B y `detalle_pasos`.
+
+### 8.3. Scripts reproducibles de experimentación y evidencias
+
+* `Informe/correr_variante1.py`, `Informe/correr_variante2.py` y `Informe/correr_variante3.py`: ejecutan las validaciones y mediciones de escalamiento con semilla fija `20261105 + n` (6 tamaños por pieza, mediana de 3 repeticiones), guardan los resultados en `Informe/datos/` y las trazas fijas en `Informe/evidencias_segunda_entrega/` (junto con el log consolidado `log_ejecucion_controles.txt`).
+* `Informe/proyecto_latex_g3/figuras/generar_figuras.py`: genera las 6 figuras vectoriales PDF de contraste contra $T(\cdot)$ (`matplotlib` y `numpy`).
+
 

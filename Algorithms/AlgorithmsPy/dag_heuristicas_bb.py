@@ -108,7 +108,7 @@ def heuristica_ganancia_holgura(
             etapas, preds, succs, topo, acel_prueba
         )
         ganancia = d_act - d_nueva
-        ganancia_por_costo = ganancia / c
+        ganancia_por_costo = (ganancia / c) if c > 0 else float("inf")
 
         # Prioridad: mayor ganancia efectiva/costo, mayor ganancia absoluta, menor holgura, menor costo
         clave = (ganancia_por_costo, ganancia, -slack[i], -c)
@@ -128,7 +128,7 @@ def heuristica_ganancia_holgura(
         c = etapas[i]["costo_aceleracion"]
         r = etapas[i]["reduccion_tiempo_si_acelera"]
         if not acelerados[i] and c <= presup_restante and slack[i] == 0:
-          cands_criticos.append((r / c, r, -c, i))
+          cands_criticos.append(((r / c) if c > 0 else float("inf"), r, -i, i))
       if not cands_criticos:
         break
       cands_criticos.sort(reverse=True)
@@ -207,7 +207,7 @@ def branch_and_bound_dag(
     """Cota inferior topológica optimista: evalúa el DAG acelerando todas las etapas
 
     restantes [k..n-1] cuyo costo individual quepa en el presupuesto restante.
-    Nunca subestima la duración real (es admisible) y respeta la topología del grafo.
+    Nunca sobrestima la duración óptima alcanzable (es admisible) y respeta la topología del grafo.
     """
     acel_optimista = acel_actual[:]
     for j in range(k, n):

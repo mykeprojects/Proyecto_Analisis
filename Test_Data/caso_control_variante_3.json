@@ -1,0 +1,97 @@
+{
+  "caso": "caso_control_tabla_4_1",
+  "descripcion": "Caso de control oficial de la Variante 3 (Tabla 4.1 de Segunda_Entrega_2026B.pdf). Paralelo sin cruce con B=4: heuristica={B} (duracion 35), exacto={C} (duracion 28).",
+  "parametros": {
+    "variante": "paralelo_sin_cruce",
+    "numero_etapas": 4,
+    "presupuesto_aceleracion_B": 4,
+    "numero_categorias_riesgo": 1
+  },
+  "flujo": [
+    {
+      "origen": "A",
+      "destino": "B"
+    },
+    {
+      "origen": "A",
+      "destino": "C"
+    },
+    {
+      "origen": "B",
+      "destino": "C"
+    },
+    {
+      "origen": "C",
+      "destino": "D"
+    }
+  ],
+  "categorias_riesgo": [
+    {
+      "id": "R1",
+      "categoria": "r1",
+      "importancia": 1
+    }
+  ],
+  "etapas": [
+    {
+      "id": "A",
+      "duracion_normal": 10,
+      "costo_aceleracion": 6,
+      "reduccion_tiempo_si_acelera": 2,
+      "costo_auditoria": 1,
+      "riesgos_cubiertos_auditoria_completa": ["R1"],
+      "variaciones_auditoria": [
+        {
+          "id": "completa",
+          "costo": 1,
+          "riesgos_cubiertos": ["R1"]
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "duracion_normal": 11,
+      "costo_aceleracion": 1,
+      "reduccion_tiempo_si_acelera": 4,
+      "costo_auditoria": 1,
+      "riesgos_cubiertos_auditoria_completa": ["R1"],
+      "variaciones_auditoria": [
+        {
+          "id": "completa",
+          "costo": 1,
+          "riesgos_cubiertos": ["R1"]
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "duracion_normal": 12,
+      "costo_aceleracion": 4,
+      "reduccion_tiempo_si_acelera": 11,
+      "costo_auditoria": 1,
+      "riesgos_cubiertos_auditoria_completa": ["R1"],
+      "variaciones_auditoria": [
+        {
+          "id": "completa",
+          "costo": 1,
+          "riesgos_cubiertos": ["R1"]
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "duracion_normal": 6,
+      "costo_aceleracion": 5,
+      "reduccion_tiempo_si_acelera": 4,
+      "costo_auditoria": 1,
+      "riesgos_cubiertos_auditoria_completa": ["R1"],
+      "variaciones_auditoria": [
+        {
+          "id": "completa",
+          "costo": 1,
+          "riesgos_cubiertos": ["R1"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+metodo,duracion_base,duracion_final,reduccion_tiempo,costo_usado,presupuesto_B,etapas_aceleradas,tiempo_ms,coincide_con_mochila
+mochila_dp_entrega1,501,446,55,72,72,E02;E03;E04;E06;E08;E12,0.1792,True
+dag_exacto_enumeracion,501,446,55,72,72,E03;E06;E08;E12;E16;E18,1770.9847,True
+dag_exacto_bb,501,446,55,72,72,E02;E03;E04;E06;E08;E12,1336.3878,True
+dag_heuristica_ruta_critica,501,446,55,72,72,E02;E03;E04;E06;E08;E12,0.3016,True

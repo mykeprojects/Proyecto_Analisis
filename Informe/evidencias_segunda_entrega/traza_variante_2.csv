@@ -1,0 +1,4 @@
+escenario,presupuesto_conjunto_B,costo_auditoria,seleccion_auditoria,presupuesto_mochila,etapas_aceleradas,costo_aceleracion_usado,reduccion_tiempo,perdida_vs_exacto,H_d,observacion
+exacto,30,7,E01_completa;E02_completa,23,E01;E02;E03;E04;E05;E06,23,31,0,,
+voraz,30,10,E03_completa;E01_completa;E02_completa,20,E01;E02;E03;E04;E05,20,27,4,,
+peor_caso_teorico,30,14.58,,15,,,20,11,2.0833,

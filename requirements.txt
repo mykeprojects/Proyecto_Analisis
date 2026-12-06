@@ -1,0 +1,10 @@
+# Dependencias de Python — Proyecto ADA 2026-2 (Grupo 03)
+#
+# Los algoritmos base y todas las variantes (Algorithms/AlgorithmsPy/ y
+# Algorithms/DataGenerator/) usan únicamente la biblioteca estándar de Python 3.8+
+# y NO requieren paquetes externos.
+#
+# Los paquetes opcionales listados abajo se usan únicamente para regenerar
+# las figuras vectoriales PDF del informe (Informe/proyecto_latex_g3/figuras/generar_figuras.py).
+matplotlib>=3.8
+numpy>=1.26

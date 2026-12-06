@@ -1,0 +1,6 @@
+metodo,origen,n_etapas,m_aristas,presupuesto_B,duracion_final,reduccion_lograda,costo_usado,etapas_aceleradas,ruta_critica_final,tiempo_ms,brecha_vs_exacto,es_optima,nodos_explorados_bb,podas_presupuesto_bb,podas_cota_bb,detalle_pasos
+base,dag_aceleration.py,10,11,20,69,0,0,,E01->E02->E03->E04->E10,0.0000,,,,,,
+exacto_enumeracion,dag_aceleration.py,10,11,20,48,21,19,E01;E02;E07;E10,E01->E02->E03->E04->E10,2.3666,0,True,,,,
+exacto_branch_and_bound,dag_heuristicas_bb.py,10,11,20,48,21,19,E01;E02;E07;E10,E01->E02->E03->E04->E10,1.2191,0,True,60,17,17,
+heuristica_ruta_critica,dag_aceleration.py,10,11,20,57,12,17,E02;E03;E06;E07,E01->E02->E03->E04->E10,0.0717,9,False,,,,"E02 (costo=5, red=8, ratio=1.60); E07 (costo=2, red=4, ratio=2.00); E03 (costo=3, red=4, ratio=1.33); E06 (costo=7, red=9, ratio=1.29)"
+heuristica_ganancia_holgura,dag_heuristicas_bb.py,10,11,20,52,17,17,E01;E03;E07;E10,E01->E02->E03->E04->E10,0.3779,4,False,,,,"E03 (costo=3, red=4, holgura_prev=0); E10 (costo=8, red=10, holgura_prev=0); E01 (costo=4, red=3, holgura_prev=0); E07 (costo=2, red=4, holgura_prev=0)"

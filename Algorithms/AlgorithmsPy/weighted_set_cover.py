@@ -173,13 +173,25 @@ def resolver_cobertura_ponderada(
 
     candidatos: List[Dict[str, Any]] = []
     for etapa in etapas:
-        for var in etapa.get("variaciones_auditoria", []):
+        variaciones = etapa.get("variaciones_auditoria") or []
+        if variaciones:
+            for var in variaciones:
+                candidatos.append({
+                    "id_candidato": f"{etapa['id']}_{var['id']}",
+                    "etapa": etapa["id"],
+                    "modalidad": var["id"],
+                    "costo": var["costo"],
+                    "riesgos": set(var["riesgos_cubiertos"]),
+                })
+        elif "costo_auditoria" in etapa:
             candidatos.append({
-                "id_candidato": f"{etapa['id']}_{var['id']}",
+                "id_candidato": f"{etapa['id']}_completa",
                 "etapa": etapa["id"],
-                "modalidad": var["id"],
-                "costo": var["costo"],
-                "riesgos": set(var["riesgos_cubiertos"]),
+                "modalidad": "completa",
+                "costo": etapa["costo_auditoria"],
+                "riesgos": set(
+                    etapa.get("riesgos_cubiertos_auditoria_completa", [])
+                ),
             })
 
     verificar_factibilidad(candidatos, universo)

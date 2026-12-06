@@ -1,0 +1,5 @@
+pieza,archivo,resultado_exacto,resultado_heuristica_o_voraz,brecha_o_perdida,tiempo_ms,archivo_traza
+variante_1_auditoria_ponderada,Test_Data/variante_1.json,a*=13 (E05_completa;E01_completa;E06_completa),a_voraz=14 (E03_completa;E01_completa;E05_completa;E09_completa),ratio=1.0769 <= H(3)=1.8333,voraz=0.0336; exacto=0.2780,Informe/evidencias_segunda_entrega/traza_variante_1.csv
+variante_2_presupuesto_conjunto,Test_Data/variante_2.json,"a*=7, b*=23, R*=31","a_V=10, b_V=20, R_V=27",DeltaR=4 (max_teorica=11),0.4141,Informe/evidencias_segunda_entrega/traza_variante_2.csv
+variante_3_control_tabla_4_1,Test_Data/caso_control_variante_3.json,"dur*=28, costo=4/4 (C)","dur_rc=35, costo=1/4 (B)",brecha_rc=+7 (base=39),ex=0.0327; bb=0.092; rc=0.0405,Informe/evidencias_segunda_entrega/traza_caso_control_tabla_4_1.csv
+variante_3_paralelo_sin_cruce,Test_Data/variante_3.json,"dur*=48, costo=19/20 (E01;E02;E07;E10)","dur_rc=57, costo=17/20 (E02;E03;E06;E07)",brecha_rc=+9 (brecha_gh=+4),ex=2.2104; bb=1.2545; rc=0.0767,Informe/evidencias_segunda_entrega/traza_variante_3.csv

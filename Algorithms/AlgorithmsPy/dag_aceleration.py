@@ -2,6 +2,7 @@ import argparse
 from collections import deque
 import csv
 from datetime import datetime
+from fractions import Fraction
 from itertools import product
 import json
 from pathlib import Path
@@ -68,35 +69,55 @@ def ruta_mas_larga_dag(
     preds: List[List[int]],
     topo: List[int],
     acelerados: List[int],
+    succs: Optional[List[List[int]]] = None,
 ) -> Tuple[int, List[str]]:
-  """DP sobre orden topológico en O(n + m): retorna (duracion_total, ruta_critica)."""
-  n = len(etapas)
-  dist = [0] * n
-  parent = [-1] * n
+  """DP en orden topológico inverso en O(n + m): retorna (duracion_total, ruta_critica).
 
-  for u in topo:
+  Cuando existen múltiples rutas críticas de igual duración máxima, devuelve
+  la ruta lexicográficamente menor según el orden de los índices de las etapas.
+  """
+  n = len(etapas)
+  if n == 0:
+    return 0, []
+
+  if succs is None:
+    succs = [[] for _ in range(n)]
+    for v in range(n):
+      for u in preds[v]:
+        succs[u].append(v)
+
+  dist_desde = [0] * n
+  siguiente = [-1] * n
+
+  for u in reversed(topo):
     etapa = etapas[u]
     dur_ef = etapa["duracion_normal"] - (
         etapa["reduccion_tiempo_si_acelera"] if acelerados[u] else 0
     )
-    mejor_prev = 0
-    mejor_p = -1
-    for p in preds[u]:
-      if dist[p] > mejor_prev:
-        mejor_prev = dist[p]
-        mejor_p = p
-    dist[u] = mejor_prev + dur_ef
-    parent[u] = mejor_p
+    mejor_sig_dist = 0
+    mejor_sig = -1
+    for v in succs[u]:
+      dv = dist_desde[v]
+      if dv > mejor_sig_dist or (
+          dv == mejor_sig_dist
+          and dv > 0
+          and (mejor_sig == -1 or v < mejor_sig)
+      ):
+        mejor_sig_dist = dv
+        mejor_sig = v
+    dist_desde[u] = dur_ef + mejor_sig_dist
+    siguiente[u] = mejor_sig
 
-  nodo_fin = max(range(n), key=lambda i: dist[i])
+  max_dist = max(dist_desde)
+  nodo_ini = min(i for i in range(n) if dist_desde[i] == max_dist)
+
   camino_idx: List[int] = []
-  actual = nodo_fin
+  actual = nodo_ini
   while actual != -1:
     camino_idx.append(actual)
-    actual = parent[actual]
-  camino_idx.reverse()
+    actual = siguiente[actual]
 
-  return dist[nodo_fin], [ids[i] for i in camino_idx]
+  return max_dist, [ids[i] for i in camino_idx]
 
 
 def enumeracion_exacta_subconjuntos(
@@ -105,10 +126,17 @@ def enumeracion_exacta_subconjuntos(
     preds: List[List[int]],
     topo: List[int],
     presupuesto: int,
+    succs: Optional[List[List[int]]] = None,
 ) -> Dict[str, Any]:
   """Solución exacta por enumeración de 2^n subconjuntos en O(2^n * (n + m))."""
   n = len(etapas)
   t_inicio = time.perf_counter()
+
+  if succs is None:
+    succs = [[] for _ in range(n)]
+    for v in range(n):
+      for u in preds[v]:
+        succs[u].append(v)
 
   mejor_duracion = float("inf")
   mejor_costo = 0
@@ -120,7 +148,9 @@ def enumeracion_exacta_subconjuntos(
   for mascara in product([0, 1], repeat=n):
     costo_total = sum(costos[i] for i in range(n) if mascara[i])
     if costo_total <= presupuesto:
-      duracion, ruta = ruta_mas_larga_dag(etapas, ids, preds, topo, list(mascara))
+      duracion, ruta = ruta_mas_larga_dag(
+          etapas, ids, preds, topo, list(mascara), succs
+      )
       if duracion < mejor_duracion or (
           duracion == mejor_duracion and costo_total < mejor_costo
       ):
@@ -150,47 +180,62 @@ def heuristica_ruta_critica(
     preds: List[List[int]],
     topo: List[int],
     presupuesto: int,
+    succs: Optional[List[List[int]]] = None,
 ) -> Dict[str, Any]:
-  """Heurística iterativa en O(n * (n + m)): en cada paso recalcula ruta crítica
+  """Heurística iterativa en O(n * (n + m)): en cada paso recalcula la ruta crítica
 
-  y acelera entre las etapas críticas factibles la de mejor razón d_i / c_i.
+  (lexicográficamente menor en caso de empate) y acelera entre sus etapas
+  factibles la de mayor razón d_i / c_i; si empatan, mayor d_i y luego menor índice.
   """
   n = len(etapas)
   t_inicio = time.perf_counter()
+
+  if succs is None:
+    succs = [[] for _ in range(n)]
+    for v in range(n):
+      for u in preds[v]:
+        succs[u].append(v)
 
   acelerados = [0] * n
   presupuesto_restante = presupuesto
   historial_pasos: List[str] = []
 
   while True:
-    _, ruta_critica = ruta_mas_larga_dag(etapas, ids, preds, topo, acelerados)
+    _, ruta_critica = ruta_mas_larga_dag(
+        etapas, ids, preds, topo, acelerados, succs
+    )
 
-    candidatos = []
+    mejor_clave = None
+    mejor_info = None
     for nid in ruta_critica:
       i = idx_map[nid]
       costo_i = etapas[i]["costo_aceleracion"]
       red_i = etapas[i]["reduccion_tiempo_si_acelera"]
-      if not acelerados[i] and costo_i <= presupuesto_restante:
-        ratio = red_i / costo_i
-        # Prioridad: mayor ratio d_i/c_i, luego mayor reducción, luego menor costo
-        candidatos.append((ratio, red_i, -costo_i, i))
+      if not acelerados[i] and red_i > 0 and costo_i <= presupuesto_restante:
+        ratio = (
+            Fraction(red_i, costo_i) if costo_i > 0 else Fraction(10**18, 1)
+        )
+        # Desempate: mayor d_i/c_i, luego mayor d_i, luego menor índice
+        clave = (ratio, red_i, -i)
+        if mejor_clave is None or clave > mejor_clave:
+          mejor_clave = clave
+          mejor_info = (costo_i, red_i, i)
 
-    if not candidatos:
+    if mejor_info is None:
       break
 
-    mejor_candidato = max(candidatos)
-    _, red_sel, neg_costo_sel, idx_sel = mejor_candidato
-    costo_sel = -neg_costo_sel
+    costo_sel, red_sel, idx_sel = mejor_info
 
     acelerados[idx_sel] = 1
     presupuesto_restante -= costo_sel
+    ratio_str = f"{red_sel / costo_sel:.2f}" if costo_sel > 0 else "inf"
     historial_pasos.append(
         f"{ids[idx_sel]} (costo={costo_sel}, red={red_sel},"
-        f" ratio={red_sel/costo_sel:.2f})"
+        f" ratio={ratio_str})"
     )
 
   duracion_final, ruta_final = ruta_mas_larga_dag(
-      etapas, ids, preds, topo, acelerados
+      etapas, ids, preds, topo, acelerados, succs
   )
   t_fin = time.perf_counter()
 
@@ -206,36 +251,48 @@ def heuristica_ruta_critica(
 
 
 def construir_contraejemplo_no_optimo() -> Dict[str, Any]:
-  """Retorna una instancia DAG mínima (n=3, m=1, B=4) donde la heurística no es óptima.
+  """Retorna el caso de control oficial de la Variante 3 (Tabla 4.1, B=4).
 
-  - Ruta 1: E01 (dur=10, c=2, d=3, d/c=1.50) -> E02 (dur=10, c=4, d=5, d/c=1.25)
-  - Ruta 2 (en paralelo): E03 (dur=16, c=2, d=1, d/c=0.50)
-  Heurística elige E01 (mejor razón en ruta crítica) y agota B=2 -> dur=17.
-  Exacto elige E02 (c=4) -> Ruta 1=15, Ruta 2=16 -> dur=16 < 17.
+  Aristas (paralelo sin cruce): A -> B, A -> C, B -> C, C -> D.
+  Índices: A(t=10, c=6, d=2), B(t=11, c=1, d=4), C(t=12, c=4, d=11), D(t=6, c=5, d=4).
+  - Base: A -> B -> C -> D mide 39 (A -> C -> D mide 28).
+  - Heurística: elige {B} (razón 4 > 11/4, costo 1) y se detiene -> duración 35.
+  - Exacto: elige {C} (costo 4) -> duración 28.
   """
   return {
       "parametros": {"presupuesto_aceleracion_B": 4},
       "etapas": [
           {
-              "id": "E01",
+              "id": "A",
               "duracion_normal": 10,
-              "costo_aceleracion": 2,
-              "reduccion_tiempo_si_acelera": 3,
+              "costo_aceleracion": 6,
+              "reduccion_tiempo_si_acelera": 2,
           },
           {
-              "id": "E02",
-              "duracion_normal": 10,
+              "id": "B",
+              "duracion_normal": 11,
+              "costo_aceleracion": 1,
+              "reduccion_tiempo_si_acelera": 4,
+          },
+          {
+              "id": "C",
+              "duracion_normal": 12,
               "costo_aceleracion": 4,
-              "reduccion_tiempo_si_acelera": 5,
+              "reduccion_tiempo_si_acelera": 11,
           },
           {
-              "id": "E03",
-              "duracion_normal": 16,
-              "costo_aceleracion": 2,
-              "reduccion_tiempo_si_acelera": 1,
+              "id": "D",
+              "duracion_normal": 6,
+              "costo_aceleracion": 5,
+              "reduccion_tiempo_si_acelera": 4,
           },
       ],
-      "flujo": [{"origen": "E01", "destino": "E02"}],
+      "flujo": [
+          {"origen": "A", "destino": "B"},
+          {"origen": "A", "destino": "C"},
+          {"origen": "B", "destino": "C"},
+          {"origen": "C", "destino": "D"},
+      ],
   }
 
 
@@ -356,19 +413,21 @@ def ejecutar_analisis(
       else datos["parametros"]["presupuesto_aceleracion_B"]
   )
 
-  ids, idx_map, preds, _, topo = construir_dag_y_orden_topologico(etapas, flujo)
+  ids, idx_map, preds, succs, topo = construir_dag_y_orden_topologico(
+      etapas, flujo
+  )
   dur_base, ruta_base = ruta_mas_larga_dag(
-      etapas, ids, preds, topo, [0] * n
+      etapas, ids, preds, topo, [0] * n, succs
   )
 
   res_exacto: Optional[Dict[str, Any]] = None
   if max_exacto == 0 or n <= max_exacto:
     res_exacto = enumeracion_exacta_subconjuntos(
-        etapas, ids, preds, topo, presupuesto
+        etapas, ids, preds, topo, presupuesto, succs
     )
 
   res_heuristica = heuristica_ruta_critica(
-      etapas, ids, idx_map, preds, topo, presupuesto
+      etapas, ids, idx_map, preds, topo, presupuesto, succs
   )
 
   if ruta_csv_salida:

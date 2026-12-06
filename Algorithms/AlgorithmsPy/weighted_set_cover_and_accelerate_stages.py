@@ -143,6 +143,27 @@ def mochila_aceleracion_dp(
   return dp
 
 
+def reconstruir_etapas_aceleradas(
+    etapas: List[Dict[str, Any]], dp: List[List[int]], presupuesto: int
+) -> Tuple[List[str], int]:
+  """Reconstruye en O(n) las etapas aceleradas y el costo usado para un presupuesto b."""
+  if presupuesto <= 0:
+    return [], 0
+  n = len(etapas)
+  b = min(presupuesto, len(dp[0]) - 1)
+  elegidas: List[str] = []
+  costo_usado = 0
+  for i in range(n, 0, -1):
+    if dp[i][b] != dp[i - 1][b]:
+      etapa = etapas[i - 1]
+      elegidas.append(etapa["id"])
+      c = etapa["costo_aceleracion"]
+      costo_usado += c
+      b -= c
+  elegidas.reverse()
+  return elegidas, costo_usado
+
+
 def analizar_problema_conjunto(
     ruta_json: str, max_etapas_exacto: int = 25
 ) -> Dict[str, Any]:
@@ -154,15 +175,24 @@ def analizar_problema_conjunto(
   etapas = datos["etapas"]
   n = len(etapas)
 
-  candidatos = [
-      {
-          "id": f"{etapa['id']}_{var['id']}",
-          "costo": var["costo"],
-          "riesgos": set(var["riesgos_cubiertos"]),
-      }
-      for etapa in etapas
-      for var in etapa["variaciones_auditoria"]
-  ]
+  candidatos: List[Dict[str, Any]] = []
+  for etapa in etapas:
+    variaciones = etapa.get("variaciones_auditoria") or []
+    if variaciones:
+      for var in variaciones:
+        candidatos.append({
+            "id": f"{etapa['id']}_{var['id']}",
+            "costo": var["costo"],
+            "riesgos": set(var["riesgos_cubiertos"]),
+        })
+    elif "costo_auditoria" in etapa:
+      candidatos.append({
+          "id": f"{etapa['id']}_completa",
+          "costo": etapa["costo_auditoria"],
+          "riesgos": set(
+              etapa.get("riesgos_cubiertos_auditoria_completa", [])
+          ),
+      })
 
   verificar_factibilidad(candidatos, universo)
 
@@ -198,6 +228,11 @@ def analizar_problema_conjunto(
 
   b_voraz = B_total - a_voraz
   red_voraz = ultima_fila[b_voraz] if b_voraz >= 0 else 0
+  etapas_voraz, costo_acel_voraz = (
+      reconstruir_etapas_aceleradas(etapas, tabla_dp, b_voraz)
+      if b_voraz >= 0
+      else ([], 0)
+  )
 
   if a_exacto is not None:
     costo_peor_caso = H_d * a_exacto
@@ -205,6 +240,9 @@ def analizar_problema_conjunto(
     b_peor_caso = max(0, int(B_total - costo_peor_caso))
     red_exacta = ultima_fila[b_exacto]
     red_peor_caso = ultima_fila[b_peor_caso]
+    etapas_exactas, costo_acel_exacto = reconstruir_etapas_aceleradas(
+        etapas, tabla_dp, b_exacto
+    )
 
     return {
         "B_conjunto": B_total,
@@ -212,12 +250,16 @@ def analizar_problema_conjunto(
             "costo_auditoria": a_exacto,
             "seleccion": sol_exacta,
             "presupuesto_mochila": b_exacto,
+            "etapas_aceleradas": etapas_exactas,
+            "costo_aceleracion_usado": costo_acel_exacto,
             "reduccion_tiempo": red_exacta,
         },
         "voraz": {
             "costo_auditoria": a_voraz,
             "seleccion": sol_voraz,
             "presupuesto_mochila": b_voraz,
+            "etapas_aceleradas": etapas_voraz,
+            "costo_aceleracion_usado": costo_acel_voraz,
             "reduccion_tiempo": red_voraz,
         },
         "peor_caso_teorico": {
@@ -240,6 +282,8 @@ def analizar_problema_conjunto(
           "costo_auditoria": a_voraz,
           "seleccion": sol_voraz,
           "presupuesto_mochila": b_voraz,
+          "etapas_aceleradas": etapas_voraz,
+          "costo_aceleracion_usado": costo_acel_voraz,
           "reduccion_tiempo": red_voraz,
       },
       "peor_caso_teorico": {
@@ -260,6 +304,8 @@ def guardar_csv(res: Dict[str, Any], ruta_csv: Path) -> None:
       "costo_auditoria",
       "seleccion_auditoria",
       "presupuesto_mochila",
+      "etapas_aceleradas",
+      "costo_aceleracion_usado",
       "reduccion_tiempo",
       "perdida_vs_exacto",
       "H_d",
@@ -271,6 +317,8 @@ def guardar_csv(res: Dict[str, Any], ruta_csv: Path) -> None:
         "costo_auditoria": "",
         "seleccion_auditoria": "",
         "presupuesto_mochila": "",
+        "etapas_aceleradas": "",
+        "costo_aceleracion_usado": "",
         "reduccion_tiempo": "",
         "perdida_vs_exacto": "",
         "H_d": "",
@@ -281,6 +329,8 @@ def guardar_csv(res: Dict[str, Any], ruta_csv: Path) -> None:
         "costo_auditoria": vz["costo_auditoria"],
         "seleccion_auditoria": ";".join(vz["seleccion"]),
         "presupuesto_mochila": vz["presupuesto_mochila"],
+        "etapas_aceleradas": ";".join(vz.get("etapas_aceleradas", [])),
+        "costo_aceleracion_usado": vz.get("costo_aceleracion_usado", ""),
         "reduccion_tiempo": vz["reduccion_tiempo"],
         "perdida_vs_exacto": "",
         "H_d": "",
@@ -291,6 +341,8 @@ def guardar_csv(res: Dict[str, Any], ruta_csv: Path) -> None:
         "costo_auditoria": "",
         "seleccion_auditoria": "",
         "presupuesto_mochila": "",
+        "etapas_aceleradas": "",
+        "costo_aceleracion_usado": "",
         "reduccion_tiempo": "",
         "perdida_vs_exacto": "",
         "H_d": pc["H_d"],
@@ -302,6 +354,8 @@ def guardar_csv(res: Dict[str, Any], ruta_csv: Path) -> None:
         "costo_auditoria": ex["costo_auditoria"],
         "seleccion_auditoria": ";".join(ex["seleccion"]),
         "presupuesto_mochila": ex["presupuesto_mochila"],
+        "etapas_aceleradas": ";".join(ex.get("etapas_aceleradas", [])),
+        "costo_aceleracion_usado": ex.get("costo_aceleracion_usado", ""),
         "reduccion_tiempo": ex["reduccion_tiempo"],
         "perdida_vs_exacto": 0,
         "H_d": "",
@@ -312,6 +366,8 @@ def guardar_csv(res: Dict[str, Any], ruta_csv: Path) -> None:
         "costo_auditoria": vz["costo_auditoria"],
         "seleccion_auditoria": ";".join(vz["seleccion"]),
         "presupuesto_mochila": vz["presupuesto_mochila"],
+        "etapas_aceleradas": ";".join(vz.get("etapas_aceleradas", [])),
+        "costo_aceleracion_usado": vz.get("costo_aceleracion_usado", ""),
         "reduccion_tiempo": vz["reduccion_tiempo"],
         "perdida_vs_exacto": res["perdida_experimental"],
         "H_d": "",
@@ -322,6 +378,8 @@ def guardar_csv(res: Dict[str, Any], ruta_csv: Path) -> None:
         "costo_auditoria": pc["costo_maximo_auditoria"],
         "seleccion_auditoria": "",
         "presupuesto_mochila": pc["presupuesto_mochila_minimo"],
+        "etapas_aceleradas": "",
+        "costo_aceleracion_usado": "",
         "reduccion_tiempo": pc["reduccion_tiempo_minima"],
         "perdida_vs_exacto": res["perdida_teorica_maxima"],
         "H_d": pc["H_d"],
