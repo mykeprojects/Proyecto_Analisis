@@ -164,14 +164,29 @@ def branch_and_bound_dag(
     topo: List[int],
     presupuesto: int,
 ) -> Dict[str, Any]:
-  """Branch and Bound exacto con poda por presupuesto y cota inferior optimista."""
+  """Branch and Bound exacto con poda por presupuesto, cota topológica ajustada
+
+  y desempate consistente por costo.
+  """
   n = len(etapas)
   t0 = time.perf_counter()
 
-  # Ordenar en orden topológico para evaluar de forma natural y calcular cotas
-  orden_eval = topo[:]
+  if presupuesto < 0:
+    raise ValueError("El presupuesto no puede ser negativo.")
 
-  # Cota superior inicial con la heurística de ganancia/holgura
+  # 1. Ordenar las variables de decisión de mayor a menor reducción de tiempo
+  # para provocar podas tempranas en los niveles superiores del árbol.
+  # (evaluar_cpm_dag sigue recibiendo 'topo' para calcular la ruta crítica correctamente).
+  orden_eval = sorted(
+      range(n),
+      key=lambda i: (
+          etapas[i]["reduccion_tiempo_si_acelera"],
+          -etapas[i]["costo_aceleracion"],
+      ),
+      reverse=True,
+  )
+
+  # 2. Cota superior inicial con la heurística
   sol_inicial = heuristica_ganancia_holgura(
       etapas, ids, preds, succs, topo, presupuesto
   )
@@ -185,50 +200,45 @@ def branch_and_bound_dag(
   podas_presupuesto = 0
   podas_cota = 0
 
-  # Reducción máxima posible en el grafo si todo lo factible se acelerara
-  reduccion_max_restante_sufijo = [0] * (n + 1)
-  for k in range(n - 1, -1, -1):
-    idx_nodo = orden_eval[k]
-    reduccion_max_restante_sufijo[k] = (
-        reduccion_max_restante_sufijo[k + 1]
-        + etapas[idx_nodo]["reduccion_tiempo_si_acelera"]
-    )
-
   acel_actual = [0] * n
+  d_inicial, _, _ = evaluar_cpm_dag(etapas, preds, succs, topo, acel_actual)
 
-  def cota_inferior(k: int, costo_actual: int) -> int:
-    """Cota inferior: duración si se fijan las decisiones [0..k-1] y las restantes [k..n-1]
+  def cota_inferior(k: int, presupuesto_restante: int) -> int:
+    """Cota inferior topológica optimista: evalúa el DAG acelerando todas las etapas
 
-    no se aceleran (d_sin_mas), acotada por no bajar más que la suma máxima de reducciones restantes.
+    restantes [k..n-1] cuyo costo individual quepa en el presupuesto restante.
+    Nunca subestima la duración real (es admisible) y respeta la topología del grafo.
     """
-    d_sin_mas, _, _ = evaluar_cpm_dag(etapas, preds, succs, topo, acel_actual)
-    # Estimación conservadora: en un DAG, a lo sumo se reduce lo que resta en las etapas no decididas
-    # (sin garantizar que todas estén en ruta crítica, por lo que d_sin_mas - max_red_restante es cota inferior válida)
-    cota_opt = d_sin_mas - reduccion_max_restante_sufijo[k]
-    return max(0, cota_opt)
+    acel_optimista = acel_actual[:]
+    for j in range(k, n):
+      idx = orden_eval[j]
+      if etapas[idx]["costo_aceleracion"] <= presupuesto_restante:
+        acel_optimista[idx] = 1
 
-  def dfs(k: int, costo_actual: int) -> None:
+    d_min_posible, _, _ = evaluar_cpm_dag(
+        etapas, preds, succs, topo, acel_optimista
+    )
+    return d_min_posible
+
+  def dfs(k: int, costo_actual: int, d_actual: int) -> None:
     nonlocal mejor_duracion, mejor_costo, mejor_acel
     nonlocal nodos_explorados, podas_presupuesto, podas_cota
 
     nodos_explorados += 1
 
-    if costo_actual > presupuesto:
-      podas_presupuesto += 1
-      return
-
+    # Caso base: todas las etapas decididas
     if k == n:
-      d_act, _, _ = evaluar_cpm_dag(etapas, preds, succs, topo, acel_actual)
-      if d_act < mejor_duracion or (
-          d_act == mejor_duracion and costo_actual < mejor_costo
+      if d_actual < mejor_duracion or (
+          d_actual == mejor_duracion and costo_actual < mejor_costo
       ):
-        mejor_duracion = d_act
+        mejor_duracion = d_actual
         mejor_costo = costo_actual
         mejor_acel = acel_actual[:]
       return
 
-    # Poda por cota inferior
-    if cota_inferior(k, costo_actual) >= mejor_duracion:
+    # 3. Poda por cota inferior: uso estricto de '>' para no descartar
+    # soluciones que empaten en duración pero mejoren el costo.
+    if cota_inferior(k, presupuesto - costo_actual) > mejor_duracion:
       podas_cota += 1
       return
 
@@ -238,13 +248,17 @@ def branch_and_bound_dag(
     # Rama 1: Acelerar etapa (si cabe en presupuesto)
     if costo_actual + costo_nodo <= presupuesto:
       acel_actual[idx_nodo] = 1
-      dfs(k + 1, costo_actual + costo_nodo)
+      d_con_acel, _, _ = evaluar_cpm_dag(etapas, preds, succs, topo, acel_actual)
+      dfs(k + 1, costo_actual + costo_nodo, d_con_acel)
       acel_actual[idx_nodo] = 0
+    else:
+      # Contabiliza correctamente las ramas descartadas por falta de presupuesto
+      podas_presupuesto += 1
 
-    # Rama 2: No acelerar etapa
-    dfs(k + 1, costo_actual)
+    # Rama 2: No acelerar etapa (reutiliza d_actual sin recalcular CPM)
+    dfs(k + 1, costo_actual, d_actual)
 
-  dfs(0, 0)
+  dfs(0, 0, d_inicial)
   t1 = time.perf_counter()
 
   return {
@@ -256,7 +270,6 @@ def branch_and_bound_dag(
       "podas_cota": podas_cota,
       "tiempo_ms": (t1 - t0) * 1000.0,
   }
-
 
 def main() -> None:
   parser = argparse.ArgumentParser(
