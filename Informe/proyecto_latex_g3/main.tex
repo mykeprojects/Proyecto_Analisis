@@ -65,7 +65,7 @@
 
     \vfill
 
-    {\LARGE\textbf{Primer Entrega del Proyecto semestral 2026-2}\par}
+    {\LARGE\textbf{Segunda Entrega del Proyecto semestral 2026-2}\par}
     \vspace{0.4cm}
     {\Large\textbf{Análisis y Diseño de Algoritmos}\par}
     \vspace{0.3cm}
@@ -98,7 +98,7 @@
 
     \vspace{1cm}
 
-    Noviembre de 2026
+    Diciembre de 2026
 
 \end{titlepage}
 
@@ -840,7 +840,7 @@ Cuando existen múltiples rutas críticas de igual duración máxima $D(x)$, se 
 
 \subsubsection*{Caso de control (contraejemplo oficial) y consistencia sobre cadenas}
 
-A diferencia de la Parte~1, la heurística sobre ruta crítica \textbf{no garantiza optimalidad} porque elegir localmente la mayor razón $d_u/c_u$ puede consumir presupuesto en una etapa de menor impacto global e impedir acelerar una etapa más costosa pero decisiva. El caso de control oficial de la Variante~3 (\cd{Test_Data/caso_control_variante_3.json}, también ejecutable con \cd{dag_aceleration.py --contraejemplo}) define el grafo paralelo sin cruce con aristas $A\to B$, $A\to C$, $B\to C$ y $C\to D$, índices en el orden $A,B,C,D$ y presupuesto $B=4$:
+A diferencia de la Parte~1, la heurística sobre ruta crítica \textbf{no garantiza optimalidad} porque elegir localmente la mayor razón $d_u/c_u$ puede consumir presupuesto en una etapa de menor impacto global e impedir acelerar una etapa más costosa pero decisiva. El caso de control oficial de la Variante~3 (\cd{Test_Data/caso_control_variante_3.json}, también ejecutable con \cd{dag_aceleration.py} \cd{--contraejemplo}) define el grafo paralelo sin cruce con aristas $A\to B$, $A\to C$, $B\to C$ y $C\to D$, índices en el orden $A,B,C,D$ y presupuesto $B=4$:
 
 \begin{center}
 \small
@@ -860,7 +860,7 @@ $D$ &  6 & 5 &  4 & $4/5$  \\
 
 Sin acelerar, la ruta crítica es $A\to B\to C\to D$ con duración $39$ (frente a $28$ de $A\to C\to D$). Con $B=4$ solo caben $B$ o $C$: la heurística elige $\{B\}$ (razón $4 > 11/4$, costo $1$), reduce la duración a $35$ y se detiene porque ninguna etapa restante cabe en $B_{\text{rest}}=3$. La enumeración exacta (y Branch \& Bound) elige $\{C\}$ (costo $4$), logrando duración óptima $28$ (traza fija en \cd{Informe/evidencias_segunda_entrega/traza_caso_control_tabla_4_1.csv}). De igual modo, en el caso de prueba de 10 nodos \cd{variante_3.json} ($m=11, B=20$, tres ramas paralelas sin cruce entre \cd{E01} y \cd{E10}), la heurística obtiene duración $57$ frente al óptimo $48$ (brecha $+9$).
 
-Por otra parte, para comprobar la consistencia con la primera entrega sobre una cadena pura, se ejecutó la misma implementación DAG sobre \cd{entrada_G3_mochila_20_nodos.json} ($n=20, m=19, B=72$, \cd{Informe/datos/verificacion_cadena_mochila.csv}): la ruta más larga base coincide exactamente con la suma de duraciones ($501$), y tanto la DP de Mochila 0/1 como la enumeración exacta DAG, Branch \& Bound y la heurística obtienen exactamente la misma duración mínima ($446$, reducción $55$) y el mismo costo ($72/72$); la DP, B\&B y la heurística eligen $\{\cd{E02},\cd{E03},\cd{E04},\cd{E06},\cd{E08},\cd{E12}\}$, mientras la enumeración devuelve el subconjunto co-óptimo equivalente $\{\cd{E03},\cd{E06},\cd{E08},\cd{E12},\cd{E16},\cd{E18}\}$ (pues \cd{E02}/\cd{E18} comparten $(c,d)=(12,9)$ y \cd{E04}/\cd{E16} comparten $(16,12)$).
+Por otra parte, para comprobar la consistencia con la primera entrega sobre una cadena pura, se ejecutó la misma implementación DAG sobre \cd{entrada_G3_mochila_20_nodos.json} ($n=20, m=19, B=72$, \cd{Informe/datos/verificacion_cadena_mochila.csv}): la ruta más larga base coincide exactamente con la suma de duraciones ($501$), y tanto la DP de Mochila 0/1 como la enumeración exacta DAG, Branch \& Bound y la heurística obtienen exactamente la misma duración mínima ($446$, reducción $55$) y el mismo costo ($72/72$); la DP, B\&B y la heurística eligen $\{\texttt{E02}, \texttt{E03}, \texttt{E04}, \texttt{E06}, \texttt{E08}, \texttt{E12}\}$, mientras la enumeración devuelve el subconjunto co-óptimo equivalente $\{\texttt{E03}, \texttt{E06}, \texttt{E08}, \texttt{E12}, \texttt{E16}, \texttt{E18}\}$ (pues \cd{E02}/\cd{E18} comparten $(c,d)=(12,9)$ y \cd{E04}/\cd{E16} comparten $(16,12)$).
 
 \subsubsection*{Validación experimental de la Variante 3}
 

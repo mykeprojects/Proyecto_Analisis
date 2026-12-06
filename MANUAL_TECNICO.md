@@ -10,7 +10,10 @@ El repositorio está organizado de forma modular separando el código fuente por
 
 ```text
 Proyecto_ADAG3/
-├── README.md                      # Entrada del repositorio y ubicación del caso docente
+├── README.md                      # Entrada del repositorio, comandos de control y reproducibilidad
+├── MANUAL_TECNICO.md              # Manual técnico (Base + Sección 8 con formatos y módulos nuevos)
+├── requirements.txt               # Dependencias de Python (solo biblioteca estándar para algoritmos)
+├── Informe___Proyecto_Análisis_2026___02.pdf # Informe final compilado (Base + Variantes 1, 2 y 3)
 ├── Algorithms/
 │   ├── AlgorithmsCpp/
 │   │   ├── 0_1_knapsack.cpp       # Mochila 0/1 (Programación Dinámica) en C++
@@ -37,7 +40,6 @@ Proyecto_ADAG3/
 │   │   ├── main.tex               # Fuente LaTeX unificado (Base + Variantes 1, 2 y 3)
 │   │   ├── logoU.jpg              # Escudo institucional
 │   │   └── figuras/               # Generador y 6 figuras vectoriales PDF
-│   ├── Informe_Proyecto_Análisis_2026_02.pdf
 │   ├── caso_docente/              # Salida fija de entrada_G3 (tiempos, traza DP, costos, auditoría)
 │   ├── datos/                     # Mediciones reproducibles en CSV (semilla 20261105 + n)
 │   └── evidencias_segunda_entrega/# Trazas CSV y log de consola de los controles y variantes

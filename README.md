@@ -65,7 +65,7 @@ python Algorithms/AlgorithmsPy/dag_comparativa.py entrada_G3_dag_20_nodos.json
 python Algorithms/AlgorithmsPy/dag_comparativa.py entrada_G3_mochila_20_nodos.json
 ```
 
-El detalle de dependencias está en `requirements.txt`, los formatos y módulos nuevos en `MANUAL_TECNICO.md`, y el informe actualizado en `Informe/Informe_Proyecto_Análisis_2026_02.pdf` (fuente LaTeX en `Informe/proyecto_latex_g3/main.tex`).
+El detalle de dependencias está en `requirements.txt`, los formatos y módulos nuevos en `MANUAL_TECNICO.md`, y el informe actualizado en `Informe___Proyecto_Análisis_2026___02.pdf` (fuente LaTeX en `Informe/proyecto_latex_g3/main.tex`).
 
 ## Evidencias fijas y casos de referencia
 
