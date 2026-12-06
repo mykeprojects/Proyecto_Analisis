@@ -178,8 +178,8 @@ def heuristica_ruta_critica(
     if not candidatos:
       break
 
-    candidatos.sort(reverse=True)
-    _, red_sel, neg_costo_sel, idx_sel = candidatos[0]
+    mejor_candidato = max(candidatos)
+    _, red_sel, neg_costo_sel, idx_sel = mejor_candidato
     costo_sel = -neg_costo_sel
 
     acelerados[idx_sel] = 1
