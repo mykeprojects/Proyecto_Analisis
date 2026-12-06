@@ -1,4 +1,5 @@
 import argparse
+import csv
 import json
 import sys
 import time
@@ -66,6 +67,9 @@ def cobertura_optima_fuerza_bruta(
 
     Diseñado para validación empírica en instancias pequeñas (n <= 25).
     """
+    if not universo_riesgos:
+        return []
+
     n = len(etapas)
     cand_ids = [e["id"] for e in etapas]
     cand_sets = [
@@ -122,11 +126,14 @@ def ejecutar_auditoria(ruta_json: str, ruta_csv: str = None):
     H_d = sum(1.0 / i for i in range(1, d_max + 1))
     H_r = sum(1.0 / i for i in range(1, r + 1))
 
-    # 3. Validación empírica con óptimo exacto (Si n <= 25)
+    # 3. Validación empírica con óptimo exacto (Solo si n <= 25)
     sol_optima = []
-    ratio = 1.0
+    tiempo_fb = None
+    ratio = None
     if n <= 25:
+        t0_fb = time.perf_counter()
         sol_optima = cobertura_optima_fuerza_bruta(etapas, universo_req)
+        tiempo_fb = time.perf_counter() - t0_fb
         ratio = len(ids_voraz) / len(sol_optima) if sol_optima else 1.0
 
     fecha_ejecucion = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
@@ -144,17 +151,47 @@ def ejecutar_auditoria(ruta_json: str, ruta_csv: str = None):
         )
 
     # 4. Guardar resultados a CSV
+    riesgos_por_id = {
+        e["id"]: set(e.get("riesgos_cubiertos_auditoria_completa", []))
+        for e in etapas
+    }
+    columnas = [
+        "metodo",
+        "orden_seleccion",
+        "id_interaccion",
+        "nuevos_riesgos_cubiertos",
+        "cantidad_nuevos_riesgos",
+        "tamano_cobertura",
+        "tiempo_ms",
+    ]
     with open(ruta_csv, mode="w", newline="", encoding="utf-8") as f:
-        f.write(
-            "orden_seleccion,id_interaccion,nuevos_riesgos_cubiertos,"
-            "cantidad_nuevos_riesgos\n"
-        )
+        writer = csv.DictWriter(f, fieldnames=columnas)
+        writer.writeheader()
         for idx, paso in enumerate(sol_voraz, 1):
-            riesgos_cubiertos = ";".join(paso["cobertura_nueva"])
-            f.write(
-                f'{idx},{paso["id"]},"{riesgos_cubiertos}",'
-                f'{len(paso["cobertura_nueva"])}\n'
-            )
+            nuevos = sorted(paso["cobertura_nueva"])
+            writer.writerow({
+                "metodo": "voraz",
+                "orden_seleccion": idx,
+                "id_interaccion": paso["id"],
+                "nuevos_riesgos_cubiertos": ";".join(nuevos),
+                "cantidad_nuevos_riesgos": len(nuevos),
+                "tamano_cobertura": len(ids_voraz),
+                "tiempo_ms": f"{tiempo_setcover * 1000:.3f}",
+            })
+        if n <= 25 and sol_optima:
+            pendientes_fb = set(universo_req)
+            for idx, id_etapa in enumerate(sol_optima, 1):
+                nuevos_fb = sorted(riesgos_por_id[id_etapa] & pendientes_fb)
+                pendientes_fb -= riesgos_por_id[id_etapa]
+                writer.writerow({
+                    "metodo": "fuerza_bruta",
+                    "orden_seleccion": idx,
+                    "id_interaccion": id_etapa,
+                    "nuevos_riesgos_cubiertos": ";".join(nuevos_fb),
+                    "cantidad_nuevos_riesgos": len(nuevos_fb),
+                    "tamano_cobertura": len(sol_optima),
+                    "tiempo_ms": f"{tiempo_fb * 1000:.3f}",
+                })
 
     # 5. Salida por Consola
     print("\n" + "=" * 65)
@@ -168,18 +205,20 @@ def ejecutar_auditoria(ruta_json: str, ruta_csv: str = None):
         f" -> {ids_voraz}"
     )
 
-    if sol_optima:
+    if n <= 25 and sol_optima:
         print(
             f"• Tamaño Cobertura Óptima (FB) : {len(sol_optima)} interacciones"
             f" -> {sol_optima}"
         )
+        print(f"• Tiempo Fuerza Bruta (Exacto) : {tiempo_fb * 1000:.3f} ms")
         print(f"• Ratio de Aproximación (|V|/|OPT|): {ratio:.4f}")
 
     print("-" * 65)
     print("VERIFICACIÓN TEOREMA 4.3.1 (COTA DE JOHNSON / CHVÁTAL):")
     print(f"  - Cota armónica H(d)         = {H_d:.4f}")
     print(f"  - Cota armónica global H(r)  = {H_r:.4f}")
-    print(f"  - ¿Cumple ratio <= H(d)?     = {ratio <= H_d} ({ratio:.4f} <= {H_d:.4f})")
+    if ratio is not None:
+        print(f"  - ¿Cumple ratio <= H(d)?     = {ratio <= H_d} ({ratio:.4f} <= {H_d:.4f})")
     print(f"• Tiempo de ejecución Voraz    : {tiempo_setcover * 1000:.3f} ms")
     print(f"• Persistencia en CSV          : {ruta_csv}")
     print("=" * 65)

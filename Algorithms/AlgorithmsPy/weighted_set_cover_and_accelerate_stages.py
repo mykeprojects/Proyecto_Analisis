@@ -144,7 +144,7 @@ def mochila_aceleracion_dp(
 
 
 def analizar_problema_conjunto(
-    ruta_json: str, max_candidatos_exacto: int = 60
+    ruta_json: str, max_etapas_exacto: int = 25
 ) -> Dict[str, Any]:
   with open(ruta_json, "r", encoding="utf-8") as f:
     datos = json.load(f)
@@ -152,6 +152,7 @@ def analizar_problema_conjunto(
   B_total = datos["parametros"]["presupuesto_conjunto_aceleracion_y_auditoria"]
   universo = {r["id"] for r in datos["categorias_riesgo"]}
   etapas = datos["etapas"]
+  n = len(etapas)
 
   candidatos = [
       {
@@ -165,51 +166,75 @@ def analizar_problema_conjunto(
 
   verificar_factibilidad(candidatos, universo)
 
-  if max_candidatos_exacto > 0 and len(candidatos) > max_candidatos_exacto:
-    raise ValueError(
-        f"La instancia tiene {len(candidatos)} candidatos y el solver exacto "
-        f"(ramificación y poda) está limitado a {max_candidatos_exacto} para "
-        "evitar tiempos exponenciales o desbordamiento de pila. "
-        "Use --max-exacto 0 para forzar su ejecución."
-    )
-
-  # 1. Resolver cobertura (Voraz primero como cota inicial, luego Exacta a*)
+  # 1. Resolver cobertura voraz (siempre) y exacta a* (si n <= max_etapas_exacto)
   a_voraz, sol_voraz = cobertura_ponderada_voraz(candidatos, universo)
-  a_exacto, sol_exacta = cobertura_ponderada_exacta(
-      candidatos, universo, cota_inicial=(a_voraz, sol_voraz)
-  )
 
-  if a_exacto > B_total:
-    raise ValueError(
-        f"Instancia infactible bajo el presupuesto conjunto B={B_total}: "
-        f"el costo mínimo de auditoría (a*={a_exacto}) supera el presupuesto."
+  ejecutar_exacto = max_etapas_exacto == 0 or n <= max_etapas_exacto
+  nota_exacto = ""
+  a_exacto = None
+  sol_exacta = None
+  if ejecutar_exacto:
+    a_exacto, sol_exacta = cobertura_ponderada_exacta(
+        candidatos, universo, cota_inicial=(a_voraz, sol_voraz)
+    )
+    if a_exacto > B_total:
+      raise ValueError(
+          f"Instancia infactible bajo el presupuesto conjunto B={B_total}: "
+          f"el costo mínimo de auditoría (a*={a_exacto}) supera el presupuesto."
+      )
+  else:
+    nota_exacto = (
+        f"Omitido: para más de {max_etapas_exacto} etapas puede tardar"
+        " bastante tiempo en comprobar"
     )
 
   # 2. Calcular cota teórica de peor caso H(d) * a*
   d = max(len(c["riesgos"]) for c in candidatos)
   H_d = sum(1.0 / k for k in range(1, d + 1))
-  costo_peor_caso = H_d * a_exacto
 
   # 3. Una única ejecución de DP hasta B_total consulta todos los escenarios
-  n = len(etapas)
   tabla_dp = mochila_aceleracion_dp(etapas, B_total)
   ultima_fila = tabla_dp[n]
 
-  b_exacto = B_total - a_exacto
   b_voraz = B_total - a_voraz
-  b_peor_caso = max(0, int(B_total - costo_peor_caso))
-
-  red_exacta = ultima_fila[b_exacto]
   red_voraz = ultima_fila[b_voraz] if b_voraz >= 0 else 0
-  red_peor_caso = ultima_fila[b_peor_caso]
+
+  if a_exacto is not None:
+    costo_peor_caso = H_d * a_exacto
+    b_exacto = B_total - a_exacto
+    b_peor_caso = max(0, int(B_total - costo_peor_caso))
+    red_exacta = ultima_fila[b_exacto]
+    red_peor_caso = ultima_fila[b_peor_caso]
+
+    return {
+        "B_conjunto": B_total,
+        "exacto": {
+            "costo_auditoria": a_exacto,
+            "seleccion": sol_exacta,
+            "presupuesto_mochila": b_exacto,
+            "reduccion_tiempo": red_exacta,
+        },
+        "voraz": {
+            "costo_auditoria": a_voraz,
+            "seleccion": sol_voraz,
+            "presupuesto_mochila": b_voraz,
+            "reduccion_tiempo": red_voraz,
+        },
+        "peor_caso_teorico": {
+            "H_d": round(H_d, 4),
+            "costo_maximo_auditoria": round(costo_peor_caso, 2),
+            "presupuesto_mochila_minimo": b_peor_caso,
+            "reduccion_tiempo_minima": red_peor_caso,
+        },
+        "perdida_experimental": red_exacta - red_voraz,
+        "perdida_teorica_maxima": red_exacta - red_peor_caso,
+    }
 
   return {
       "B_conjunto": B_total,
       "exacto": {
-          "costo_auditoria": a_exacto,
-          "seleccion": sol_exacta,
-          "presupuesto_mochila": b_exacto,
-          "reduccion_tiempo": red_exacta,
+          "omitido": True,
+          "mensaje": nota_exacto,
       },
       "voraz": {
           "costo_auditoria": a_voraz,
@@ -219,17 +244,15 @@ def analizar_problema_conjunto(
       },
       "peor_caso_teorico": {
           "H_d": round(H_d, 4),
-          "costo_maximo_auditoria": round(costo_peor_caso, 2),
-          "presupuesto_mochila_minimo": b_peor_caso,
-          "reduccion_tiempo_minima": red_peor_caso,
+          "mensaje": "Requiere a* (exacto omitido)",
       },
-      "perdida_experimental": red_exacta - red_voraz,
-      "perdida_teorica_maxima": red_exacta - red_peor_caso,
+      "perdida_experimental": None,
+      "perdida_teorica_maxima": None,
   }
 
 
 def guardar_csv(res: Dict[str, Any], ruta_csv: Path) -> None:
-  """Persiste los tres escenarios (exacto, voraz, peor caso) en un CSV."""
+  """Persiste los escenarios (exacto, voraz, peor caso) en un CSV."""
   ex, vz, pc = res["exacto"], res["voraz"], res["peor_caso_teorico"]
   columnas = [
       "escenario",
@@ -240,36 +263,72 @@ def guardar_csv(res: Dict[str, Any], ruta_csv: Path) -> None:
       "reduccion_tiempo",
       "perdida_vs_exacto",
       "H_d",
+      "observacion",
   ]
-  filas = [
-      {
-          "escenario": "exacto",
-          "costo_auditoria": ex["costo_auditoria"],
-          "seleccion_auditoria": ";".join(ex["seleccion"]),
-          "presupuesto_mochila": ex["presupuesto_mochila"],
-          "reduccion_tiempo": ex["reduccion_tiempo"],
-          "perdida_vs_exacto": 0,
-          "H_d": "",
-      },
-      {
-          "escenario": "voraz",
-          "costo_auditoria": vz["costo_auditoria"],
-          "seleccion_auditoria": ";".join(vz["seleccion"]),
-          "presupuesto_mochila": vz["presupuesto_mochila"],
-          "reduccion_tiempo": vz["reduccion_tiempo"],
-          "perdida_vs_exacto": res["perdida_experimental"],
-          "H_d": "",
-      },
-      {
-          "escenario": "peor_caso_teorico",
-          "costo_auditoria": pc["costo_maximo_auditoria"],
-          "seleccion_auditoria": "",
-          "presupuesto_mochila": pc["presupuesto_mochila_minimo"],
-          "reduccion_tiempo": pc["reduccion_tiempo_minima"],
-          "perdida_vs_exacto": res["perdida_teorica_maxima"],
-          "H_d": pc["H_d"],
-      },
-  ]
+  if ex.get("omitido"):
+    fila_exacto = {
+        "escenario": "exacto",
+        "costo_auditoria": "",
+        "seleccion_auditoria": "",
+        "presupuesto_mochila": "",
+        "reduccion_tiempo": "",
+        "perdida_vs_exacto": "",
+        "H_d": "",
+        "observacion": ex["mensaje"],
+    }
+    fila_voraz = {
+        "escenario": "voraz",
+        "costo_auditoria": vz["costo_auditoria"],
+        "seleccion_auditoria": ";".join(vz["seleccion"]),
+        "presupuesto_mochila": vz["presupuesto_mochila"],
+        "reduccion_tiempo": vz["reduccion_tiempo"],
+        "perdida_vs_exacto": "",
+        "H_d": "",
+        "observacion": "",
+    }
+    fila_pc = {
+        "escenario": "peor_caso_teorico",
+        "costo_auditoria": "",
+        "seleccion_auditoria": "",
+        "presupuesto_mochila": "",
+        "reduccion_tiempo": "",
+        "perdida_vs_exacto": "",
+        "H_d": pc["H_d"],
+        "observacion": pc["mensaje"],
+    }
+  else:
+    fila_exacto = {
+        "escenario": "exacto",
+        "costo_auditoria": ex["costo_auditoria"],
+        "seleccion_auditoria": ";".join(ex["seleccion"]),
+        "presupuesto_mochila": ex["presupuesto_mochila"],
+        "reduccion_tiempo": ex["reduccion_tiempo"],
+        "perdida_vs_exacto": 0,
+        "H_d": "",
+        "observacion": "",
+    }
+    fila_voraz = {
+        "escenario": "voraz",
+        "costo_auditoria": vz["costo_auditoria"],
+        "seleccion_auditoria": ";".join(vz["seleccion"]),
+        "presupuesto_mochila": vz["presupuesto_mochila"],
+        "reduccion_tiempo": vz["reduccion_tiempo"],
+        "perdida_vs_exacto": res["perdida_experimental"],
+        "H_d": "",
+        "observacion": "",
+    }
+    fila_pc = {
+        "escenario": "peor_caso_teorico",
+        "costo_auditoria": pc["costo_maximo_auditoria"],
+        "seleccion_auditoria": "",
+        "presupuesto_mochila": pc["presupuesto_mochila_minimo"],
+        "reduccion_tiempo": pc["reduccion_tiempo_minima"],
+        "perdida_vs_exacto": res["perdida_teorica_maxima"],
+        "H_d": pc["H_d"],
+        "observacion": "",
+    }
+
+  filas = [fila_exacto, fila_voraz, fila_pc]
   with open(ruta_csv, mode="w", newline="", encoding="utf-8") as archivo:
     writer = csv.DictWriter(archivo, fieldnames=columnas)
     writer.writeheader()
@@ -311,9 +370,9 @@ def parsear_argumentos() -> argparse.Namespace:
   parser.add_argument(
       "--max-exacto",
       type=int,
-      default=60,
-      help="Máximo de candidatos permitidos para el solver exacto (0 para sin"
-      " límite). Por defecto: 60.",
+      default=25,
+      help="Máximo de etapas n permitidas para el solver exacto (0 para sin"
+      " límite). Por defecto: 25.",
   )
   return parser.parse_args()
 
