@@ -75,7 +75,7 @@ El detalle de dependencias está en `requirements.txt`, los formatos y módulos 
 python Informe/generar_caso_docente.py
 ```
 
-* **Trazas y logs de la segunda entrega (`caso_control_variante_3.json`, `variante_1.json`, `variante_2.json`, `variante_3.json`):** `Informe/evidencias_segunda_entrega/` (`log_ejecucion_controles.txt`, `traza_caso_control_tabla_4_1.csv`, `traza_variante_1.csv`, `traza_variante_2.csv`, `traza_variante_3.csv` y `resumen_segunda_entrega.csv`), junto con la verificación cadena vs. mochila (DP, enumeración exacta y B&B) en `Informe/datos/verificacion_cadena_mochila.csv`.
+* **Trazas y logs de la segunda entrega (`caso_control_variante_3.json`, `variante_1.json`, `variante_2.json`, `variante_3.json`):** `Informe/evidencias_segunda_entrega/` (`log_ejecucion_controles.log`, `traza_caso_control_tabla_4_1.csv`, `traza_variante_1.csv`, `traza_variante_2.csv`, `traza_variante_3.csv` y `resumen_segunda_entrega.csv`), junto con la verificación cadena vs. mochila (DP, enumeración exacta y B&B) en `Informe/datos/verificacion_cadena_mochila.csv`.
 
 ## Reproducción de experimentos y figuras (semilla fija `20261105 + n`)
 

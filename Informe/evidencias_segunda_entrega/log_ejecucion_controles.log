@@ -1,11 +1,11 @@
 LOG DE EJECUCION REPRODUCIBLE — PROYECTO ADA 2026-2 (GRUPO 03)
-Fecha   : 2026-12-06 14:37:46
+Fecha   : 2026-12-06 15:11:29
 Entorno : Python 3.13.14 | Windows-11-10.0.26200-SP0
 ==============================================================================
 
 $ python Algorithms/AlgorithmsPy/acceleration_stages.py entrada_G3_mochila_20_nodos.json
 ------------------------------------------------------------------------------
-Tiempo de programación dinámica: 0.000181500 segundos
+Tiempo de programación dinámica: 0.000178300 segundos
 
 RESUMEN DE LA OPTIMIZACIÓN
 Duración inicial total: 501
@@ -14,8 +14,8 @@ Duración final total: 446
 Costo total: 72
 Etapas seleccionadas: ['E02', 'E03', 'E04', 'E06', 'E08', 'E12']
 Eficiencia (red/costo): 0.7639
-Solución exportada: D:\Universdidad\Semestre 2026 - 02\Analisis\Proyecto ADA\Proyecto_Analisis\Results\ResultsPy\Aceleracion\resultados_aceleracion_N20_20261206_143746_670579.csv
-Resumen exportado: D:\Universdidad\Semestre 2026 - 02\Analisis\Proyecto ADA\Proyecto_Analisis\Results\ResultsPy\Aceleracion\resumen_optimizacion_N20_20261206_143746_670579.csv
+Solución exportada: Results/ResultsPy/Aceleracion/resultados_aceleracion_N20_20261206_151129_582679.csv
+Resumen exportado: Results/ResultsPy/Aceleracion/resumen_optimizacion_N20_20261206_151129_582679.csv
 
 $ python Algorithms/AlgorithmsPy/set_cover.py entrada_G3_mochila_20_nodos.json
 ------------------------------------------------------------------------------
@@ -31,18 +31,18 @@ $ python Algorithms/AlgorithmsPy/set_cover.py entrada_G3_mochila_20_nodos.json
 • Máximo coberturas por nodo (d): 4
 • Tamaño Cobertura Voraz       : 4 interacciones -> ['E01', 'E16', 'E06', 'E03']
 • Tamaño Cobertura Óptima (FB) : 4 interacciones -> ['E01', 'E03', 'E05', 'E10']
-• Tiempo Fuerza Bruta (Exacto) : 0.907 ms
+• Tiempo Fuerza Bruta (Exacto) : 0.837 ms
 • Ratio de Aproximación (|V|/|OPT|): 1.0000
 -----------------------------------------------------------------
 VERIFICACIÓN TEOREMA 4.3.1 (COTA DE JOHNSON / CHVÁTAL):
   - Cota armónica H(d)         = 2.0833
   - Cota armónica global H(r)  = 3.1032
   - ¿Cumple ratio <= H(d)?     = True (1.0000 <= 2.0833)
-• Tiempo de ejecución Voraz    : 0.046 ms
-• Persistencia en CSV          : D:\Universdidad\Semestre 2026 - 02\Analisis\Proyecto ADA\Proyecto_Analisis\Results\ResultsPy\SetCover\resultados_setcover_N20_20261206_143746_757337.csv
+• Tiempo de ejecución Voraz    : 0.048 ms
+• Persistencia en CSV          : Results/ResultsPy/SetCover/resultados_setcover_N20_20261206_151129_669387.csv
 =================================================================
 
-$ python Algorithms/AlgorithmsPy/weighted_set_cover.py variante_1.json
+$ python Algorithms/AlgorithmsPy/weighted_set_cover.py variante_1.json -o Informe/evidencias_segunda_entrega/traza_variante_1.csv
 ------------------------------------------------------------------------------
 =================================================================
    RESULTADOS DE COBERTURA PONDERADA (WEIGHTED SET COVER)
@@ -53,7 +53,7 @@ $ python Algorithms/AlgorithmsPy/weighted_set_cover.py variante_1.json
 • Riesgos cubiertos            : 8/8
 • Conjuntos seleccionados (V)  : 4
 • Costo Total (Voraz)          : 14
-• Tiempo Voraz                 : 0.043 ms
+• Tiempo Voraz                 : 0.051 ms
 -----------------------------------------------------------------
     1. E03_completa       costo=3   c/u=1.0     nuevos=['R3', 'R5', 'R6']
     2. E01_completa       costo=4   c/u=2.0     nuevos=['R1', 'R2']
@@ -62,16 +62,16 @@ $ python Algorithms/AlgorithmsPy/weighted_set_cover.py variante_1.json
 -----------------------------------------------------------------
 • Conjuntos seleccionados (OPT): 3
 • Costo Total (Exacto B&B)     : 13
-• Tiempo Exacto (B&B)          : 0.259 ms
+• Tiempo Exacto (B&B)          : 0.300 ms
 • Ratio (Voraz/Exacto)         : 1.0769 <= H(3) = 1.8333 (True)
     1. E05_completa       costo=2   c/u=1.0     nuevos=['R4', 'R5']
     2. E01_completa       costo=4   c/u=1.3333  nuevos=['R1', 'R2', 'R3']
     3. E06_completa       costo=7   c/u=2.3333  nuevos=['R6', 'R7', 'R8']
 -----------------------------------------------------------------
-• Persistencia en CSV          : C:\Users\Manuela\AppData\Local\Temp\tmplljmadz9\out_2.csv
+• Persistencia en CSV          : Informe/evidencias_segunda_entrega/traza_variante_1.csv
 =================================================================
 
-$ python Algorithms/AlgorithmsPy/weighted_set_cover.py entrada_G3_mochila_20_nodos.json
+$ python Algorithms/AlgorithmsPy/weighted_set_cover.py entrada_G3_mochila_20_nodos.json -o Results/ResultsPy/WeightedSetCover/traza_entrada_G3.csv
 ------------------------------------------------------------------------------
 =================================================================
    RESULTADOS DE COBERTURA PONDERADA (WEIGHTED SET COVER)
@@ -82,7 +82,7 @@ $ python Algorithms/AlgorithmsPy/weighted_set_cover.py entrada_G3_mochila_20_nod
 • Riesgos cubiertos            : 12/12
 • Conjuntos seleccionados (V)  : 5
 • Costo Total (Voraz)          : 25
-• Tiempo Voraz                 : 0.069 ms
+• Tiempo Voraz                 : 0.076 ms
 -----------------------------------------------------------------
     1. E01_parcial        costo=3   c/u=1.5     nuevos=['R01', 'R02']
     2. E12_completa       costo=7   c/u=1.75    nuevos=['R03', 'R07', 'R09', 'R12']
@@ -92,17 +92,17 @@ $ python Algorithms/AlgorithmsPy/weighted_set_cover.py entrada_G3_mochila_20_nod
 -----------------------------------------------------------------
 • Conjuntos seleccionados (OPT): 4
 • Costo Total (Exacto B&B)     : 24
-• Tiempo Exacto (B&B)          : 14.436 ms
+• Tiempo Exacto (B&B)          : 13.962 ms
 • Ratio (Voraz/Exacto)         : 1.0417 <= H(4) = 2.0833 (True)
     1. E01_parcial        costo=3   c/u=1.5     nuevos=['R01', 'R02']
     2. E18_completa       costo=6   c/u=2.0     nuevos=['R08', 'R11', 'R12']
     3. E19_completa       costo=7   c/u=1.75    nuevos=['R03', 'R04', 'R05', 'R07']
     4. E20_completa       costo=8   c/u=2.6667  nuevos=['R06', 'R09', 'R10']
 -----------------------------------------------------------------
-• Persistencia en CSV          : C:\Users\Manuela\AppData\Local\Temp\tmplljmadz9\out_3.csv
+• Persistencia en CSV          : Results/ResultsPy/WeightedSetCover/traza_entrada_G3.csv
 =================================================================
 
-$ python Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py variante_2.json
+$ python Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py variante_2.json -o Informe/evidencias_segunda_entrega/traza_variante_2.csv
 ------------------------------------------------------------------------------
 {
   "B_conjunto": 30,
@@ -152,10 +152,10 @@ $ python Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py var
   "perdida_teorica_maxima": 11
 }
 
-• Tiempo de ejecución total : 0.417 ms
-• Persistencia en CSV      : C:\Users\Manuela\AppData\Local\Temp\tmplljmadz9\out_4.csv
+• Tiempo de ejecución total : 0.482 ms
+• Persistencia en CSV      : Informe/evidencias_segunda_entrega/traza_variante_2.csv
 
-$ python Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py entrada_G3_mochila_20_nodos.json
+$ python Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py entrada_G3_mochila_20_nodos.json -o Results/ResultsPy/WeightedSetCoverAceleracion/traza_entrada_G3.csv
 ------------------------------------------------------------------------------
 {
   "B_conjunto": 100,
@@ -210,10 +210,10 @@ $ python Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py ent
   "perdida_teorica_maxima": 20
 }
 
-• Tiempo de ejecución total : 17.761 ms
-• Persistencia en CSV      : C:\Users\Manuela\AppData\Local\Temp\tmplljmadz9\out_5.csv
+• Tiempo de ejecución total : 12.845 ms
+• Persistencia en CSV      : Results/ResultsPy/WeightedSetCoverAceleracion/traza_entrada_G3.csv
 
-$ python Algorithms/AlgorithmsPy/dag_comparativa.py caso_control_variante_3.json
+$ python Algorithms/AlgorithmsPy/dag_comparativa.py caso_control_variante_3.json -o Informe/evidencias_segunda_entrega/traza_caso_control_tabla_4_1.csv
 ------------------------------------------------------------------------------
 === Archivo: caso_control_variante_3.json | n=4, m=4 | Presupuesto B: 4 ===
 Duración base (sin acelerar): 39 | Ruta crítica: A -> B -> C -> D
@@ -222,30 +222,30 @@ Duración base (sin acelerar): 39 | Ruta crítica: A -> B -> C -> D
 Duración mínima:   28
 Costo usado:       4/4
 Etapas aceleradas: ['C']
-Tiempo de cómputo: 0.0366 ms
+Tiempo de cómputo: 0.0365 ms
 
 --- 2. Branch and Bound (dag_heuristicas_bb.py) ---
 Duración mínima:   28
 Costo usado:       4/4
 Etapas aceleradas: ['C']
 Nodos / Podas:     nodos=6, pres=3, cota=1
-Tiempo de cómputo: 0.1103 ms
+Tiempo de cómputo: 0.1059 ms
 
 --- 3. Heurística Ruta Crítica (dag_aceleration.py) ---
 Duración final:    35
 Costo usado:       1/4
 Etapas aceleradas: ['B']
-Tiempo de cómputo: 0.0466 ms
+Tiempo de cómputo: 0.0487 ms
 
 --- 4. Heurística Ganancia/Holgura (dag_heuristicas_bb.py) ---
 Duración final:    35
 Costo usado:       1/4
 Etapas aceleradas: ['B']
-Tiempo de cómputo: 0.0332 ms
+Tiempo de cómputo: 0.0323 ms
 
-Persistencia en CSV: C:\Users\Manuela\AppData\Local\Temp\tmplljmadz9\out_6.csv
+Persistencia en CSV: Informe/evidencias_segunda_entrega/traza_caso_control_tabla_4_1.csv
 
-$ python Algorithms/AlgorithmsPy/dag_aceleration.py --contraejemplo
+$ python Algorithms/AlgorithmsPy/dag_aceleration.py --contraejemplo -o Results/ResultsPy/DagAceleracion/traza_contraejemplo.csv
 ------------------------------------------------------------------------------
 === Archivo: contraejemplo_no_optimo | n=4, m=4 | Presupuesto B: 4 ===
 Duración base (sin acelerar): 39 | Ruta crítica: A -> B -> C -> D
@@ -255,7 +255,7 @@ Duración mínima:   28
 Costo usado:       4/4
 Etapas aceleradas: ['C']
 Ruta crítica final:A -> B -> C -> D
-Tiempo de cómputo: 0.0389 ms
+Tiempo de cómputo: 0.0315 ms
 
 --- 2. Heurística Iterativa sobre Ruta Crítica O(n * (n + m)) ---
 Duración final:    35
@@ -263,14 +263,14 @@ Costo usado:       1/4
 Etapas aceleradas: ['B']
 Selección paso a:  ['B (costo=1, red=4, ratio=4.00)']
 Ruta crítica final:A -> B -> C -> D
-Tiempo de cómputo: 0.0465 ms
+Tiempo de cómputo: 0.0407 ms
 
 --- 3. Comparación Experimental ---
 Óptima (heurística == exacta): False
 Brecha de duración:            +7
-Persistencia en CSV:           C:\Users\Manuela\AppData\Local\Temp\tmplljmadz9\out_7.csv
+Persistencia en CSV:           Results/ResultsPy/DagAceleracion/traza_contraejemplo.csv
 
-$ python Algorithms/AlgorithmsPy/dag_comparativa.py variante_3.json
+$ python Algorithms/AlgorithmsPy/dag_comparativa.py variante_3.json -o Informe/evidencias_segunda_entrega/traza_variante_3.csv
 ------------------------------------------------------------------------------
 === Archivo: variante_3.json | n=10, m=11 | Presupuesto B: 20 ===
 Duración base (sin acelerar): 69 | Ruta crítica: E01 -> E02 -> E03 -> E04 -> E10
@@ -279,30 +279,30 @@ Duración base (sin acelerar): 69 | Ruta crítica: E01 -> E02 -> E03 -> E04 -> E
 Duración mínima:   48
 Costo usado:       19/20
 Etapas aceleradas: ['E01', 'E02', 'E07', 'E10']
-Tiempo de cómputo: 2.5768 ms
+Tiempo de cómputo: 2.9090 ms
 
 --- 2. Branch and Bound (dag_heuristicas_bb.py) ---
 Duración mínima:   48
 Costo usado:       19/20
 Etapas aceleradas: ['E01', 'E02', 'E07', 'E10']
 Nodos / Podas:     nodos=60, pres=17, cota=17
-Tiempo de cómputo: 1.3581 ms
+Tiempo de cómputo: 1.6915 ms
 
 --- 3. Heurística Ruta Crítica (dag_aceleration.py) ---
 Duración final:    57
 Costo usado:       17/20
 Etapas aceleradas: ['E02', 'E03', 'E06', 'E07']
-Tiempo de cómputo: 0.1047 ms
+Tiempo de cómputo: 0.1252 ms
 
 --- 4. Heurística Ganancia/Holgura (dag_heuristicas_bb.py) ---
 Duración final:    52
 Costo usado:       17/20
 Etapas aceleradas: ['E01', 'E03', 'E07', 'E10']
-Tiempo de cómputo: 0.4488 ms
+Tiempo de cómputo: 0.5135 ms
 
-Persistencia en CSV: C:\Users\Manuela\AppData\Local\Temp\tmplljmadz9\out_8.csv
+Persistencia en CSV: Informe/evidencias_segunda_entrega/traza_variante_3.csv
 
-$ python Algorithms/AlgorithmsPy/dag_comparativa.py entrada_G3_dag_20_nodos.json
+$ python Algorithms/AlgorithmsPy/dag_comparativa.py entrada_G3_dag_20_nodos.json -o Results/ResultsPy/DagComparativa/traza_entrada_G3_dag_20.csv
 ------------------------------------------------------------------------------
 === Archivo: entrada_G3_dag_20_nodos.json | n=20, m=29 | Presupuesto B: 72 ===
 Duración base (sin acelerar): 286 | Ruta crítica: E01 -> E04 -> E06 -> E08 -> E11 -> E13 -> E16 -> E18 -> E19 -> E20
@@ -311,30 +311,30 @@ Duración base (sin acelerar): 286 | Ruta crítica: E01 -> E04 -> E06 -> E08 -> 
 Duración mínima:   234
 Costo usado:       71/72
 Etapas aceleradas: ['E06', 'E08', 'E16', 'E19', 'E20']
-Tiempo de cómputo: 1937.7401 ms
+Tiempo de cómputo: 2002.7662 ms
 
 --- 2. Branch and Bound (dag_heuristicas_bb.py) ---
 Duración mínima:   234
 Costo usado:       71/72
 Etapas aceleradas: ['E06', 'E08', 'E16', 'E19', 'E20']
 Nodos / Podas:     nodos=965, pres=90, cota=434
-Tiempo de cómputo: 30.8652 ms
+Tiempo de cómputo: 30.3036 ms
 
 --- 3. Heurística Ruta Crítica (dag_aceleration.py) ---
 Duración final:    250
 Costo usado:       70/72
 Etapas aceleradas: ['E04', 'E06', 'E08', 'E16', 'E17']
-Tiempo de cómputo: 0.1804 ms
+Tiempo de cómputo: 0.2174 ms
 
 --- 4. Heurística Ganancia/Holgura (dag_heuristicas_bb.py) ---
 Duración final:    237
 Costo usado:       66/72
 Etapas aceleradas: ['E01', 'E06', 'E08', 'E13', 'E19']
-Tiempo de cómputo: 1.9661 ms
+Tiempo de cómputo: 1.8995 ms
 
-Persistencia en CSV: C:\Users\Manuela\AppData\Local\Temp\tmplljmadz9\out_9.csv
+Persistencia en CSV: Results/ResultsPy/DagComparativa/traza_entrada_G3_dag_20.csv
 
-$ python Algorithms/AlgorithmsPy/dag_comparativa.py entrada_G3_mochila_20_nodos.json
+$ python Algorithms/AlgorithmsPy/dag_comparativa.py entrada_G3_mochila_20_nodos.json -o Results/ResultsPy/DagComparativa/traza_cadena_mochila_20.csv
 ------------------------------------------------------------------------------
 === Archivo: entrada_G3_mochila_20_nodos.json | n=20, m=19 | Presupuesto B: 72 ===
 Duración base (sin acelerar): 501 | Ruta crítica: E01 -> E02 -> E03 -> E04 -> E05 -> E06 -> E07 -> E08 -> E09 -> E10 -> E11 -> E12 -> E13 -> E14 -> E15 -> E16 -> E17 -> E18 -> E19 -> E20
@@ -343,25 +343,25 @@ Duración base (sin acelerar): 501 | Ruta crítica: E01 -> E02 -> E03 -> E04 -> 
 Duración mínima:   446
 Costo usado:       72/72
 Etapas aceleradas: ['E03', 'E06', 'E08', 'E12', 'E16', 'E18']
-Tiempo de cómputo: 3165.1526 ms
+Tiempo de cómputo: 1986.6230 ms
 
 --- 2. Branch and Bound (dag_heuristicas_bb.py) ---
 Duración mínima:   446
 Costo usado:       72/72
 Etapas aceleradas: ['E02', 'E03', 'E04', 'E06', 'E08', 'E12']
 Nodos / Podas:     nodos=47756, pres=3191, cota=22277
-Tiempo de cómputo: 1944.1352 ms
+Tiempo de cómputo: 1494.9694 ms
 
 --- 3. Heurística Ruta Crítica (dag_aceleration.py) ---
 Duración final:    446
 Costo usado:       72/72
 Etapas aceleradas: ['E02', 'E03', 'E04', 'E06', 'E08', 'E12']
-Tiempo de cómputo: 0.2881 ms
+Tiempo de cómputo: 0.3615 ms
 
 --- 4. Heurística Ganancia/Holgura (dag_heuristicas_bb.py) ---
 Duración final:    446
 Costo usado:       72/72
 Etapas aceleradas: ['E02', 'E03', 'E04', 'E06', 'E08', 'E12']
-Tiempo de cómputo: 2.0641 ms
+Tiempo de cómputo: 2.7438 ms
 
-Persistencia en CSV: C:\Users\Manuela\AppData\Local\Temp\tmplljmadz9\out_10.csv
+Persistencia en CSV: Results/ResultsPy/DagComparativa/traza_cadena_mochila_20.csv

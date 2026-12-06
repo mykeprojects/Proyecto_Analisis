@@ -1,6 +1,6 @@
 metodo,origen,n_etapas,m_aristas,presupuesto_B,duracion_final,reduccion_lograda,costo_usado,etapas_aceleradas,ruta_critica_final,tiempo_ms,brecha_vs_exacto,es_optima,nodos_explorados_bb,podas_presupuesto_bb,podas_cota_bb,detalle_pasos
 base,dag_aceleration.py,4,4,4,39,0,0,,A->B->C->D,0.0000,,,,,,
-exacto_enumeracion,dag_aceleration.py,4,4,4,28,11,4,C,A->B->C->D,0.0338,0,True,,,,
-exacto_branch_and_bound,dag_heuristicas_bb.py,4,4,4,28,11,4,C,A->B->C->D,0.1032,0,True,6,3,1,
-heuristica_ruta_critica,dag_aceleration.py,4,4,4,35,4,1,B,A->B->C->D,0.0293,7,False,,,,"B (costo=1, red=4, ratio=4.00)"
-heuristica_ganancia_holgura,dag_heuristicas_bb.py,4,4,4,35,4,1,B,A->B->C->D,0.0335,7,False,,,,"B (costo=1, red=4, holgura_prev=0)"
+exacto_enumeracion,dag_aceleration.py,4,4,4,28,11,4,C,A->B->C->D,0.0365,0,True,,,,
+exacto_branch_and_bound,dag_heuristicas_bb.py,4,4,4,28,11,4,C,A->B->C->D,0.1059,0,True,6,3,1,
+heuristica_ruta_critica,dag_aceleration.py,4,4,4,35,4,1,B,A->B->C->D,0.0487,7,False,,,,"B (costo=1, red=4, ratio=4.00)"
+heuristica_ganancia_holgura,dag_heuristicas_bb.py,4,4,4,35,4,1,B,A->B->C->D,0.0323,7,False,,,,"B (costo=1, red=4, holgura_prev=0)"

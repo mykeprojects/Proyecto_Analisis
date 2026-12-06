@@ -361,7 +361,7 @@ Además de los bloques de la primera entrega, los módulos nuevos consumen los s
 
 ### 8.3. Scripts reproducibles de experimentación y evidencias
 
-* `Informe/correr_variante1.py`, `Informe/correr_variante2.py` y `Informe/correr_variante3.py`: ejecutan las validaciones y mediciones de escalamiento con semilla fija `20261105 + n` (6 tamaños por pieza, mediana de 3 repeticiones), guardan los resultados en `Informe/datos/` y las trazas fijas en `Informe/evidencias_segunda_entrega/` (junto con el log consolidado `log_ejecucion_controles.txt`).
+* `Informe/correr_variante1.py`, `Informe/correr_variante2.py` y `Informe/correr_variante3.py`: ejecutan las validaciones y mediciones de escalamiento con semilla fija `20261105 + n` (6 tamaños por pieza, mediana de 3 repeticiones), guardan los resultados en `Informe/datos/` y las trazas fijas en `Informe/evidencias_segunda_entrega/` (junto con el log consolidado `log_ejecucion_controles.log`).
 * `Informe/proyecto_latex_g3/figuras/generar_figuras.py`: genera las 6 figuras vectoriales PDF de contraste contra $T(\cdot)$ (`matplotlib` y `numpy`).
 
 
