@@ -1,0 +1,7 @@
+instancia,n,M,B,d,H_d,a_exacto,a_voraz,delta_a,b_exacto,b_voraz,b_peor,red_exacta,red_voraz,red_peor,perdida_exp,perdida_pct,perdida_teorica_dp,cota_analitica
+entrada_G3,20,35,100,4,2.0833,24,25,1,76,75,50,58,57,38,1,1.72,20,13.6
+sintetica_N8,8,16,33,5,2.2833,12,18,6,21,15,5,25,18,7,7,28.0,18,28.0
+sintetica_N10,10,20,49,5,2.2833,10,14,4,39,35,26,38,32,25,6,15.79,13,19.83
+sintetica_N12,12,24,62,5,2.2833,21,30,9,41,32,14,42,34,14,8,19.05,28,30.86
+sintetica_N15,15,30,77,5,2.2833,18,20,2,59,57,35,52,50,38,2,3.85,14,23.8
+sintetica_N18,18,36,96,5,2.2833,22,29,7,74,67,45,72,65,46,7,9.72,26,28.8

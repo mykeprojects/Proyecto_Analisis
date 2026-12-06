@@ -11,3 +11,6 @@ Test_Data/test_data_*.json
 
 # Entorno virtual de Python
 .venv
+
+# Notas y documentación auxiliar local
+md/

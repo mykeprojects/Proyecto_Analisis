@@ -1,0 +1,797 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{amsmath,amssymb,amsthm}
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{setspace}
+\setstretch{1.22}
+\usepackage[skip=9pt plus 2pt]{parskip}
+\usepackage{microtype}
+
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{1.6\baselineskip}{0.6\baselineskip}
+\titlespacing*{\subsection}{0pt}{1.3\baselineskip}{0.45\baselineskip}
+\titlespacing*{\subsubsection}{0pt}{1.0\baselineskip}{0.3\baselineskip}
+
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\setlist[enumerate]{itemsep=5pt,topsep=6pt,leftmargin=1.6em}
+
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{xurl}
+\usepackage[
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    linktoc=all
+]{hyperref}
+
+\providecolor{moradopastel}{RGB}{207,190,230}
+\newcommand{\cd}[1]{\nolinkurl{#1}}
+\newcommand{\Ivor}{I_{\mathrm{voraz}}}
+\setcounter{tocdepth}{2}
+
+\newtheoremstyle{estiloformal}%
+  {10pt}{10pt}{\itshape}{}{\bfseries}{.}{0.6em}{}
+\theoremstyle{estiloformal}
+\newtheorem{proposicion}{Proposición}[section]
+\newtheorem{teorema}{Teorema}[section]
+
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{11pt plus 3pt minus 2pt}%
+  \setlength{\belowdisplayskip}{11pt plus 3pt minus 2pt}%
+  \setlength{\abovedisplayshortskip}{8pt plus 2pt minus 2pt}%
+  \setlength{\belowdisplayshortskip}{8pt plus 2pt minus 2pt}%
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+
+    \IfFileExists{logoU.jpg}{%
+        \includegraphics[width=4cm]{logoU.jpg}\par
+        \vspace{1cm}
+    }{}
+
+    \vfill
+
+    {\LARGE\textbf{Primer Entrega del Proyecto semestral 2026-2}\par}
+    \vspace{0.4cm}
+    {\Large\textbf{Análisis y Diseño de Algoritmos}\par}
+    \vspace{0.3cm}
+
+    \vspace{1.2cm}
+
+    {\Large\textbf{Aceleración de una ruta bajo presupuesto\\
+    y cobertura mínima de auditoría}\par}
+
+    \vspace{0.6cm}
+
+    Definición del problema, NP-dificultad\\
+    y eficiencia de las implementaciones en Python y C++
+
+    \vspace{1.5cm}
+
+    \textbf{Integrantes:}\\[0.6cm]
+
+    Michael Ramirez --- 63421 --- Grupo 03\\
+    Manuela Vallejo Toro --- 28239 --- Grupo 01
+
+    \vfill
+
+    {\Large\textbf{Universidad de Caldas}\par}
+
+    \vspace{0.8cm}
+
+    \textbf{Docente:}\\
+    Luz Enith Guerrero
+
+    \vspace{1cm}
+
+    Noviembre de 2026
+
+\end{titlepage}
+
+\pagenumbering{roman}
+\renewcommand{\contentsname}{ÍNDICE}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+% ============================================================================
+\section{Escenario y marco de análisis}
+\label{sec:escenario}
+% ============================================================================
+
+Un flujo de trabajo procesa cada solicitud mediante una cadena de $n$ etapas dispuestas en serie. Cada etapa $i\in\{1,\ldots,n\}$ tiene una duración normal $t_i$ y puede acelerarse pagando un costo $c_i$, lo que reduce su duración en $d_i$ unidades de tiempo (con $0\le d_i\le t_i$), sujeto a un presupuesto total $B$. De forma independiente en el modelo base, cada solicitud que atraviesa el flujo puede requerir una auditoría de cumplimiento normativo; como auditar todas las interacciones resulta demasiado costoso, se selecciona el subconjunto mínimo que cubra todas las $r$ categorías de riesgo al menos una vez.
+
+Este informe desarrolla de manera formal y completa el Subproyecto~3 hasta su segunda variante obligatoria, cumpliendo las exigencias metodológicas del enunciado: definición justificada del tamaño de entrada, pruebas de NP-dureza por reducción polinomial en la dirección correcta, deducción explícita paso a paso de la función de eficiencia $T(\cdot)$ para los algoritmos exactos y aproximados, demostración de las cotas de aproximación y validación experimental reproducible. La Parte~1 se desarrolla en la sección~\ref{sec:parte1}, la Parte~2 en la sección~\ref{sec:parte2} y las Variantes~1 y~2 en la sección~\ref{sec:variantes}.
+
+\subsubsection*{Notación unificada}
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.32}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\rowcolor{moradopastel}
+Símbolo & Definición \\
+\midrule
+$n$ & Número de etapas en serie (o de interacciones candidatas en la Parte~2) \\
+$t_i,\,c_i,\,d_i$ & Duración normal, costo de aceleración y reducción de tiempo de la etapa $i$ \\
+$B$ & Presupuesto entero disponible (solo aceleración en sección~\ref{sec:parte1}; conjunto en sección~\ref{sec:var2}) \\
+$U,\,r=|U|$ & Universo de categorías de riesgo distintas y su cardinal \\
+$S_j,\,d=\max_j|S_j|$ & Categorías cubiertas por la opción $j$ y máximo de cobertura individual \\
+$M,\,a_j$ & Número de candidatos ponderados y costo de auditoría del candidato $j$ (sección~\ref{sec:variantes}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsubsection*{Marco de complejidad}
+
+$\mathrm{P}$ es la clase de problemas de decisión resolubles en tiempo polinomial en la longitud en bits de la entrada; $\mathrm{NP}$ es la clase de problemas de decisión cuyas instancias afirmativas admiten un certificado verificable en tiempo polinomial.
+
+Un problema $A$ se reduce polinomialmente a $B$ ($A\le_p B$) si existe una función $f$, calculable en tiempo polinomial, tal que $x$ es instancia afirmativa de $A$ si y solo si $f(x)$ es instancia afirmativa de $B$. La dirección de la reducción es siempre desde un problema conocido difícil hacia el problema nuevo. Un problema es \emph{NP-difícil} si todo problema de $\mathrm{NP}$ se reduce polinomialmente a él, y \emph{NP-completo} si además pertenece a $\mathrm{NP}$. Las reducciones de este informe parten de problemas clásicos demostrados NP-completos por Karp~\cite{karp1972}.
+
+\subsubsection*{Protocolo experimental reproducible}
+
+Las pruebas de escalamiento emplean seis tamaños crecientes $n\in\{250,500,1000,1500,2000,3000\}$ (por encima del mínimo de cinco tamaños) con semillas fijas $20261105+n$, reportando la mediana de tres repeticiones del núcleo algorítmico (sin lectura de JSON ni escritura de CSV) en un Intel Core i5-10300H (2{,}50 GHz, 31{,}8 GB de RAM), compilando C++ con \cd{g++} 16.2.0 (\cd{-std=c++17 -O3}) y ejecutando Python en CPython 3.13. Adicionalmente, se valida la instancia docente \cd{Test_Data/entrada_G3_mochila_20_nodos.json} ($n=20$, $r=12$, $B_{\text{acel}}=72$, $B_{\text{conj}}=100$).
+
+% ============================================================================
+\section{Parte 1: Aceleración óptima de la cadena bajo presupuesto}
+\label{sec:parte1}
+% ============================================================================
+
+\subsection{Formalización y tamaño de la entrada}
+
+\textbf{Contrato e instancia.} Sea $n\ge 1$ un entero y $B\ge 0$ un entero. Para cada etapa $i\in\{1,\ldots,n\}$ se reciben tres enteros $(t_i,c_i,d_i)$ sujetos a
+\begin{equation}
+t_i\ge 0,\qquad c_i\ge 0,\qquad 0\le d_i\le t_i.
+\label{eq:contrato}
+\end{equation}
+La restricción $0\le d_i\le t_i$ garantiza que ninguna etapa adquiera duración negativa al acelerarse ($t_i-d_i\ge 0$).
+
+\textbf{Salida y objetivo.} Se busca elegir un subconjunto de etapas $A\subseteq\{1,\ldots,n\}$ —equivalentemente un vector binario $x=(x_1,\ldots,x_n)\in\{0,1\}^{n}$ donde $x_i=1\iff i\in A$— que minimice la duración total de la cadena sin superar el presupuesto $B$. Al estar en serie, todas las etapas forman parte del camino crítico y la duración total es
+\begin{equation}
+\sum_{i=1}^{n}(t_i - d_i x_i) = \sum_{i=1}^{n} t_i - \sum_{i=1}^{n} d_i x_i.
+\label{eq:equiv}
+\end{equation}
+Como $\sum_{i=1}^{n} t_i$ es constante respecto a $x$, minimizar la duración total equivale exactamente a resolver el problema de optimización (mochila 0/1 con pesos $c_i$, valores $d_i$ y capacidad $B$):
+\begin{equation}
+\max_{x\in\{0,1\}^{n}} \sum_{i=1}^{n} d_i x_i
+\quad\text{sujeto a}\quad
+\sum_{i=1}^{n} c_i x_i \le B.
+\label{eq:objetivo}
+\end{equation}
+
+\textbf{Tamaño de la entrada y justificación.} Lo que crece cuando el problema se vuelve más grande es el par $(n,B)$: el número de etapas $n$ y el presupuesto entero disponible $B$. Esta es la medida adecuada porque ambos parámetros pueden crecer de forma independiente y controlan dimensiones distintas del problema: $n$ determina el espacio combinatorio de decisiones (hasta $2^n$ subconjuntos posibles) y la cantidad de filas de la tabla de programación dinámica, mientras que $B$ determina el rango de presupuestos posibles (columnas de la tabla).
+
+Sin embargo, para el análisis formal de complejidad debe distinguirse el \emph{valor} numérico de $B$ de la \emph{longitud de codificación} de la instancia en binario. Como $B$ y cada terna $(t_i,c_i,d_i)$ se representan en bits, el tamaño binario real de la entrada es
+\begin{equation}
+\Theta\Bigl(\log_2(B+2)+\sum_{i=1}^{n}\bigl(\log_2(t_i+2)+\log_2(c_i+2)+\log_2(d_i+2)\bigr)\Bigr),
+\label{eq:tamano-bits}
+\end{equation}
+que crece con $\log_2(B+2)$ y no con $B$. Esta distinción resulta indispensable para justificar el carácter pseudo-polinomial del algoritmo exacto.
+
+\subsection{Demostración de NP-dureza (reducción desde Mochila 0/1)}
+\label{sec:np-p1}
+
+\begin{proposicion}[NP-dureza de la aceleración de la cadena]
+La aceleración óptima de la cadena bajo presupuesto es NP-difícil, y su versión de decisión es NP-completa.
+\end{proposicion}
+
+\begin{proof}[Demostración]
+Como respaldo previo del curso, \textsc{Knapsack} (suma de subconjuntos) fue demostrado NP-completo por Karp~\cite{karp1972} mediante reducción desde \textsc{Exact Cover} (codificando cada conjunto $S_j\subseteq\{1,\ldots,p\}$ en base $\beta=m+1$ como $a_j=\sum_{i\in S_j}\beta^{i-1}$ con objetivo $\tau=\sum_{i=1}^{p}\beta^{i-1}$, sin acarreos, usando $O(p\log m)$ bits por número), y toda instancia $(a_1,\ldots,a_n,t)$ de suma de subconjuntos se reduce en $O(n)$ a la decisión de Mochila 0/1 tomando $w_i=v_i=a_i$, $W=t$ y $V=t$.
+
+Partimos ahora de una instancia arbitraria de decisión de Mochila 0/1: $n$ objetos con pesos enteros $w_i\ge 0$ y valores enteros $v_i\ge 0$, capacidad entera $W\ge 0$ y umbral entero $V$. La pregunta es si existe $x\in\{0,1\}^{n}$ tal que $\sum_{i=1}^{n} w_i x_i\le W$ y $\sum_{i=1}^{n} v_i x_i\ge V$.
+
+Construimos una instancia de decisión de aceleración de la cadena definiendo, para cada $i\in\{1,\ldots,n\}$:
+\begin{equation}
+c_i = w_i,\qquad d_i = v_i,\qquad t_i = v_i,\qquad B = W,\qquad D = \sum_{i=1}^{n} v_i - V,
+\label{eq:construccion}
+\end{equation}
+y preguntando si existe $x\in\{0,1\}^{n}$ con costo $\sum_{i=1}^{n} c_i x_i\le B$ y duración total $\sum_{i=1}^{n}(t_i-d_i x_i)\le D$.
+
+\begin{enumerate}
+    \item \textbf{Validez del contrato.} Como $w_i\ge 0$, $v_i\ge 0$ y $W\ge 0$, se cumple $c_i\ge 0$, $t_i\ge 0$, $B\ge 0$ y $0\le d_i=t_i$, satisfaciendo~\eqref{eq:contrato}.
+    \item \textbf{Equivalencia ($\iff$).} Para todo $x\in\{0,1\}^{n}$, la restricción presupuestal $\sum_{i=1}^{n} c_i x_i\le B$ es idéntica a $\sum_{i=1}^{n} w_i x_i\le W$. Además, usando $t_i=d_i=v_i$ y~\eqref{eq:construccion}:
+    \begin{align*}
+    \sum_{i=1}^{n}(t_i - d_i x_i) \le D
+    &\iff \sum_{i=1}^{n} v_i - \sum_{i=1}^{n} v_i x_i \le \sum_{i=1}^{n} v_i - V \\
+    &\iff -\sum_{i=1}^{n} v_i x_i \le -V
+    \iff \sum_{i=1}^{n} v_i x_i \ge V.
+    \end{align*}
+    En el caso borde $V>\sum_{i=1}^{n} v_i$, se obtiene $D<0$; como ninguna duración realizable es negativa y ningún subconjunto alcanza valor $\ge V$, ambas instancias responden «no».
+    \item \textbf{Tiempo polinomial.} La transformación produce $3n+2$ enteros y calcula la suma $D=\sum_{i=1}^{n} v_i - V$ en $O(n)$ operaciones aritméticas, lo cual es polinomial en la longitud en bits de la instancia de Mochila 0/1.
+\end{enumerate}
+
+Por tanto, queda establecida la cadena de reducciones en la dirección correcta:
+\begin{equation}
+\textsc{Exact Cover} \le_p \textsc{Knapsack} \le_p \text{Mochila 0/1} \le_p \text{Aceleración de la cadena}.
+\label{eq:cadena}
+\end{equation}
+Además, la versión de decisión de la aceleración pertenece a $\mathrm{NP}$: dado un certificado $x\in\{0,1\}^{n}$, verificar $\sum c_i x_i\le B$ y $\sum(t_i-d_i x_i)\le D$ toma tiempo $O(n)$. En consecuencia, el problema de decisión es NP-completo y su versión de optimización es NP-difícil (resolver optimización en tiempo polinomial resolvería la decisión comparando la duración mínima obtenida contra $D$).
+\end{proof}
+
+\subsubsection*{Extensión a flujos generales (DAG)}
+
+Un flujo con etapas en paralelo y rutas alternativas se modela como un grafo acíclico dirigido (DAG). Toda cadena en serie de $n$ etapas se reduce en $O(n)$ a un DAG construyendo el camino dirigido $1\to 2\to\cdots\to n$ ($n$ nodos y $n-1$ aristas de precedencia), donde la única ruta crítica suma todas las etapas ($\text{Aceleración de la cadena}\le_p\text{Aceleración en DAG}$). Por consiguiente, el problema general es al menos igual de difícil.
+
+\subsection{Algoritmo exacto de programación dinámica y función de eficiencia}
+
+El algoritmo exacto (implementado en \cd{Algorithms/AlgorithmsCpp/0_1_knapsack.cpp} y \cd{Algorithms/AlgorithmsPy/acceleration_stages.py}, partiendo de la recurrencia clásica de~\cite{thealgorithms}) construye una tabla $DP$ de $(n+1)$ filas por $(B+1)$ columnas, donde $DP[i][b]$ representa la máxima reducción de tiempo alcanzable considerando las primeras $i$ etapas con presupuesto a lo sumo $b$. Con el caso base $DP[0][b]=0$ para todo $b\in\{0,\ldots,B\}$, la recurrencia es:
+\begin{equation}
+DP[i][b]=
+\begin{cases}
+\max\bigl(DP[i-1][b],\; DP[i-1][b-c_i]+d_i\bigr) & \text{si } c_i\le b,\\[0.4em]
+DP[i-1][b] & \text{si } c_i>b.
+\end{cases}
+\label{eq:dp}
+\end{equation}
+
+\subsubsection*{Deducción explícita de $T(n,B)$ contando operaciones}
+
+\begin{enumerate}
+    \item \textbf{Inicialización de la tabla.} Se reserva y escribe $0$ en las $(n+1)(B+1)$ celdas; con $c_0$ operaciones elementales por celda, esta fase cuesta $c_0(n+1)(B+1)$.
+    \item \textbf{Bucle exterior (etapas).} Itera $i=1,\ldots,n$ ($n$ vueltas), extrayendo $c_i$ y $d_i$ en tiempo constante $c_1$.
+    \item \textbf{Bucle interior (presupuesto).} Para cada etapa itera $b=0,\ldots,B$ ($B+1$ vueltas). En cada celda compara $c_i\le b$: si es verdadero ejecuta una resta ($b-c_i$), dos lecturas en la fila $i-1$, una suma ($+d_i$), una comparación para el máximo y una asignación en $DP[i][b]$; si es falso, solo lee $DP[i-1][b]$ y asigna. Así, el cuerpo está acotado entre dos constantes positivas $c_2'\le c_2$ independientes de $n$ y $B$.
+    \item \textbf{Sumatoria del llenado de la tabla.} Sumando inicialización y bucles anidados:
+    \begin{align}
+    T_{\text{DP}}(n,B)
+    &= c_0(n+1)(B+1) + \sum_{i=1}^{n}\left(c_1 + \sum_{b=0}^{B} c_2\right) \nonumber\\
+    &= c_0(nB + n + B + 1) + n\bigl(c_1 + c_2(B+1)\bigr) \nonumber\\
+    &= (c_0+c_2)nB + (c_0+c_1+c_2)n + c_0 B + c_0.
+    \label{eq:conteo-dp}
+    \end{align}
+    Para todo $n\ge 1$ y $B\ge 0$, cada sumando queda acotado por un múltiplo constante de $n(B+1)$, luego $T_{\text{DP}}(n,B)=\Theta\bigl(n(B+1)\bigr)$.
+    \item \textbf{Reconstrucción de etapas aceleradas.} Partiendo de $w=B$, se recorre la tabla hacia atrás desde $i=n$ hasta $i=1$. En cada etapa se compara $DP[i][w]$ con $DP[i-1][w]$ y, si difieren (lo cual solo puede ocurrir si $c_i\le w$), se marca la etapa como acelerada y se actualiza $w\leftarrow w-c_i$ ($c_3$ operaciones constantes por etapa):
+    \[
+    T_{\text{rec}}(n) = \sum_{i=1}^{n} c_3 = c_3 n = \Theta(n) \subseteq O(n).
+    \]
+\end{enumerate}
+
+Sumando ambas fases, para todo $B\ge 1$ (y $O(n)$ en el caso degenerado $B=0$):
+\begin{equation}
+T(n,B) = T_{\text{DP}}(n,B) + T_{\text{rec}}(n) = \Theta(nB) \subseteq O(n\cdot B),
+\qquad
+S(n,B) = \Theta(nB).
+\label{eq:tb}
+\end{equation}
+
+\subsubsection*{Justificación del carácter pseudo-polinomial}
+
+La cota $O(n\cdot B)$ es polinomial en el \emph{valor numérico} de $B$, pero \textbf{no} es polinomial en el tamaño de la entrada medido en bits según~\eqref{eq:tamano-bits}. Si $B$ se codifica en binario con $|B|=\Theta(\log_2(B+2))$ bits, entonces $B=\Theta(2^{|B|})$ y, sustituyendo en~\eqref{eq:tb}, resulta
+\[
+T = \Theta\bigl(n\cdot 2^{|B|}\bigr),
+\]
+que es exponencial en el número de bits de $B$. Esto es eficiente cuando $B$ es pequeño, pero impracticable si $B$ crece exponencialmente en su representación binaria. Por ello, esta cota \textbf{no contradice la NP-dureza} probada en la sección~\ref{sec:np-p1}: el problema es \textbf{NP-difícil en sentido débil}, por lo que admite algoritmos pseudo-polinomiales sin que ello implique un algoritmo en tiempo polinomial (ni $\mathrm{P}=\mathrm{NP}$).
+
+\subsection{Validación experimental de la Parte 1}
+
+En las instancias del generador sintético ($c_i\in[5,18]$ y $B=\lfloor 0.35\sum_{i=1}^{n} c_i\rfloor$), el presupuesto crece linealmente con $n$ ($B=\Theta(n)$), por lo que~\eqref{eq:tb} predice un tiempo lineal en $n\cdot B$ (cuadrático en $n$) y un cociente $t/(n\cdot B)$ aproximadamente constante:
+
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+\rowcolor{moradopastel}
+$n$ & $B$ & $n\cdot B$ & Py (ms) & C++ (ms) & Py\,/\,C++ & Py\,/\,$(nB)$ (ns) & C++\,/\,$(nB)$ (ns) \\
+\midrule
+250  & 1005  & 251\,250    & 36.16   & 0.3282 & 110 & 143.9 & 1.31 \\
+500  & 1989  & 994\,500    & 142.3   & 1.237  & 115 & 143.1 & 1.24 \\
+1000 & 4026  & 4\,026\,000 & 596.7   & 6.462  & 92  & 148.2 & 1.61 \\
+1500 & 6114  & 9\,171\,000 & 1474.3  & 15.94  & 93  & 160.8 & 1.74 \\
+2000 & 8006  & 16\,012\,000& 2617.1  & 27.84  & 94  & 163.4 & 1.74 \\
+3000 & 12014 & 36\,042\,000& 6161.2  & 57.62  & 107 & 170.9 & 1.60 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figuras/parte1_mochila_dp.pdf}
+    \caption{Validación experimental de la Parte~1 (Mochila 0/1 DP) en escala log-log: tiempos medianos medidos en Python y C++ frente a las curvas teóricas $t_{\text{teórico}}=c\cdot(nB)$, con $c$ calculada como la mediana de $t_{\text{medido}}/(nB)$ para cada serie.}
+    \label{fig:parte1-dp}
+\end{figure}
+
+La Figura~\ref{fig:parte1-dp} muestra que los tiempos medidos se alinean sobre rectas paralelas de pendiente~1 frente a $n\cdot B$ (exponentes empíricos $1.03$ en Python y $1.04$ en C++), confirmando el crecimiento lineal en $n\cdot B$ predicho por $T(n,B)=\Theta(nB)$. La separación vertical constante entre ambas series refleja únicamente la diferencia de factor constante entre lenguajes, no de complejidad asintótica.
+
+En todos los tamaños Python y C++ hallaron la misma reducción óptima. Entre $n=250$ y $n=3000$, el tiempo crece como $(n\cdot B)^{1.03}$ en Python y $(n\cdot B)^{1.04}$ en C++, concordando con el exponente teórico $1$ de $\Theta(nB)$. El cociente entre el mayor y el menor costo por celda fue $1.19$ en Python ($143.1$--$170.9\text{ ns}$) y $1.40$ en C++ ($1.24$--$1.74\text{ ns}$). En espacio, para $n=3000$ ($36\,057\,015$ celdas), C++ utiliza $\approx 144\text{ MB}$ (4 bytes por \cd{int}) frente a un pico de $792\text{ MB}$ medido con \cd{tracemalloc} en Python.
+
+\subsubsection*{Caso docente (\texttt{entrada\_G3\_mochila\_20\_nodos.json})}
+
+Con $n=20$ y $B=72$, Python ($0.141\text{ ms}$) y C++ ($0.011\text{ ms}$) aceleran exactamente las mismas seis etapas (E02, E03, E04, E06, E08 y E12), reduciendo la duración total de $501$ a $446$ (reducción óptima $55$). La tabla DP tiene $(20+1)(72+1)=1533$ celdas y la solución usa todo el presupuesto ($72=B$). El desglose verificado en \cd{entrada_G3_py_etapas.csv} y \cd{entrada_G3_cpp_etapas.csv} (coincidentes fila por fila) es:
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\rowcolor{moradopastel}
+Etapa & Duración normal ($t_i$) & Costo ($c_i$) & Reducción ($d_i$) & Duración final ($t_i - d_i$) \\
+\midrule
+E02 & 24 & 12 &  9 & 15 \\
+E03 & 16 &  5 &  4 & 12 \\
+E04 & 30 & 16 & 12 & 18 \\
+E06 & 27 & 13 & 10 & 17 \\
+E08 & 35 & 17 & 13 & 22 \\
+E12 & 23 &  9 &  7 & 16 \\
+\midrule
+\textbf{Total (6 etapas)} & \textbf{155} & \textbf{72} & \textbf{55} & \textbf{100} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+La evidencia completa del caso se conserva en \cd{Informe/caso_docente/}: tabla DP (\cd{entrada_G3_py_tabla_dp.csv}), trazas de reconstrucción coincidentes en Python y C++ (\cd{entrada_G3_py_traza_dp.csv} y \cd{entrada_G3_cpp_traza_dp.csv}) y tiempos medidos (\cd{entrada_G3_tiempos.csv}).
+
+% ============================================================================
+\section{Parte 2: Cobertura mínima de auditoría}
+\label{sec:parte2}
+% ============================================================================
+
+\subsection{Formalización, tamaño de entrada y factibilidad}
+
+\textbf{Entrada y objetivo.} Dado un universo $U$ de $r=|U|$ categorías de riesgo distintas (tipos de sesgo, fuga de datos personales, fallas de formato, entre otras) y $n$ interacciones candidatas a auditar, donde cada interacción $i\in\{1,\ldots,n\}$ cubre un subconjunto $S_i\subseteq U$, el objetivo es elegir una subfamilia $I\subseteq\{1,\ldots,n\}$ de cardinal mínimo $|I|$ tal que $\bigcup_{i\in I} S_i = U$ (versión de decisión: dado un entero $k\ge 0$, ¿existe $I$ con $|I|\le k$ y $\bigcup_{i\in I} S_i = U$?).
+
+\textbf{Tamaño de la entrada y justificación.} Lo que crece cuando el problema se vuelve más grande es el par $(n,r)$: el número de interacciones candidatas $n$ y el número de categorías de riesgo $r$. Es la medida adecuada porque $n$ y $r$ crecen de manera independiente en el caso general (ninguno acota al otro) y ambos gobiernan el costo computacional: $n$ determina el espacio combinatorio de subfamilias ($2^n$) y el número de candidatos evaluados en cada paso, mientras que $r$ acota el tamaño de cada conjunto ($|S_i|\le r$) y la cantidad de categorías por cubrir. Al escribir explícitamente las $n$ listas, la representación de la entrada ocupa
+\begin{equation}
+\Theta\Bigl(n+\sum_{i=1}^{n}|S_i|+r\Bigr) \subseteq O(n\cdot r).
+\label{eq:tamano-cover}
+\end{equation}
+
+\textbf{Condición de factibilidad.} Se asume que la unión de todas las interacciones cubre las $r$ categorías:
+\begin{equation}
+\bigcup_{i=1}^{n} S_i = U.
+\label{eq:factible}
+\end{equation}
+Antes de ejecutar cualquier algoritmo, tanto \cd{set_cover.py} como \cd{set_cover.cpp} verifican~\eqref{eq:factible} recorriendo las $n$ listas de riesgos y construyendo su unión sobre un conjunto hash, comprobando luego si $U$ está contenido en dicha unión: esto cuesta $O\bigl(n+\sum_{i=1}^{n}|S_i|+r\bigr)\subseteq O(n\cdot r)$ y detiene la ejecución con error explícito si la instancia es infactible.
+
+\subsection{Demostración de NP-dureza (reducción desde Cobertura de Vértices)}
+\label{sec:np-p2}
+
+\begin{proposicion}[NP-dureza de la cobertura mínima de auditoría]
+La cobertura mínima de auditoría (Cobertura de Conjuntos / \emph{Set Cover}) es NP-difícil, y su versión de decisión es NP-completa.
+\end{proposicion}
+
+\begin{proof}[Demostración]
+Partimos del problema clásico de Cobertura de Vértices (\textsc{Vertex Cover}), probado NP-completo por Karp~\cite{karp1972}: dados un grafo no dirigido $G=(V,E)$ y un entero $k\ge 0$, ¿existe $C\subseteq V$ con $|C|\le k$ tal que toda arista $e\in E$ tenga al menos un extremo en $C$?
+
+Construimos una instancia de cobertura mínima de auditoría tomando como universo de categorías el conjunto de aristas, $U=E$ ($r=|E|$), y asociando a cada vértice $v\in V$ una interacción candidata ($n=|V|$) cuyo conjunto de categorías cubiertas son las aristas incidentes a $v$:
+\begin{equation}
+S_v = \{e\in E : v \text{ es un extremo de } e\},
+\label{eq:vertices}
+\end{equation}
+conservando el mismo umbral $k$.
+
+\begin{enumerate}
+    \item \textbf{Factibilidad.} Si $E=\emptyset$, entonces $U=\emptyset$ y la selección vacía responde «sí» para todo $k\ge 0$ en ambos problemas. Si $E\neq\emptyset$, toda arista $e=\{u,v\}\in E$ pertenece a $S_u$ y $S_v$, de modo que $\bigcup_{v\in V} S_v = E = U$ se cumple automáticamente.
+    \item \textbf{Equivalencia ($\iff$).} Si $C\subseteq V$ es una cobertura de vértices con $|C|\le k$, entonces toda arista $e\in E$ incide en al menos un $v\in C$, luego $e\in S_v$ y por tanto $\bigcup_{v\in C} S_v = E$: existe una auditoría de tamaño $|C|\le k$. Recíprocamente, si existe una subfamilia $\{S_v : v\in C\}$ de cardinal $|C|\le k$ cuya unión es $E$, entonces toda arista $e\in E$ pertenece a algún $S_v$ con $v\in C$, es decir, $e$ incide en $v\in C$, por lo que $C$ es una cobertura de vértices de tamaño a lo sumo $k$.
+    \item \textbf{Tiempo polinomial.} Recorrer la lista de adyacencia de $G$ construye el universo $U$ ($r=|E|$) y los $n=|V|$ conjuntos con tamaño total $\sum_{v\in V}|S_v|\le 2|E|$ en tiempo $O(|V|+|E|)$, lineal en el tamaño del grafo.
+\end{enumerate}
+
+Así queda demostrado $\text{Cobertura de Vértices}\le_p\text{Cobertura de auditoría}$. Como la decisión de auditoría pertenece a $\mathrm{NP}$ (un certificado $I\subseteq\{1,\ldots,n\}$ se verifica en $O(n\cdot r)$ comprobando $|I|\le k$ y $\bigcup_{i\in I} S_i = U$), el problema de decisión es NP-completo y la versión de optimización es NP-difícil (resolverla en tiempo polinomial decidiría cualquier instancia comparando el cardinal mínimo con $k$).
+\end{proof}
+
+\subsection{Algoritmo voraz, cota \texorpdfstring{$H(d)$}{H(d)} y funciones de eficiencia}
+\label{sec:voraz-base}
+
+El algoritmo voraz (implementado en \cd{set_cover.py} y \cd{set_cover.cpp}) mantiene el conjunto $P\subseteq U$ de categorías aún pendientes (inicialmente $P=U$). En cada paso elige la interacción que maximiza $|S_i\cap P|$ (más categorías todavía no cubiertas), la agrega a la solución $\Ivor$ y actualiza $P\leftarrow P\setminus S_i$, repitiendo hasta que $P=\emptyset$.
+
+\begin{teorema}[Cota del voraz sin pesos; Johnson~\cite{johnson1974}, Chvátal~\cite{chvatal1979}]
+Sea $\Ivor$ la cobertura devuelta por el algoritmo voraz, $\mathrm{OPT}$ una cobertura mínima óptima y $d=\max_{1\le i\le n}|S_i|\le r$ el máximo número de categorías que cubre una sola interacción. Entonces
+\begin{equation}
+|\Ivor| \le H(d)\cdot|\mathrm{OPT}| \le H_r\cdot|\mathrm{OPT}|,
+\qquad
+H(d)=\sum_{j=1}^{d}\frac{1}{j}=1+\frac{1}{2}+\cdots+\frac{1}{d},
+\label{eq:cota}
+\end{equation}
+donde $H(d)\le H_r$ porque $d\le r$, y $\ln r < H_r \le \ln r + 1$ para todo $r\ge 1$.
+\end{teorema}
+
+\begin{proof}[Demostración]
+En cada iteración en que el voraz selecciona una interacción que cubre $c>0$ categorías nuevas, se reparte un costo unitario $1$ por igual entre esas $c$ categorías, asignando a cada una el cargo $p(e)=1/c$. Como cada elemento $e\in U$ se cubre por primera vez en una única iteración, $\sum_{e\in U} p(e)=|\Ivor|$.
+
+Considérese cualquier conjunto óptimo $S^*\in\mathrm{OPT}$ y numérense sus elementos $e_1,\ldots,e_{|S^*|}$ en el orden en que el voraz los cubre (rompiendo empates dentro de un mismo paso arbitrariamente). Justo antes de que se cubra $e_m$, al menos los $|S^*|-m+1$ elementos $\{e_m,\ldots,e_{|S^*|}\}$ de $S^*$ siguen pendientes; dado que $S^*$ es una interacción disponible, el voraz cubre en ese paso al menos $|S^*|-m+1$ categorías nuevas, por lo que $p(e_m)\le \frac{1}{|S^*|-m+1}$. Sumando sobre los elementos de $S^*$ (con el cambio de índice $j=|S^*|-m+1$):
+\[
+\sum_{e\in S^*} p(e)
+\le \sum_{m=1}^{|S^*|}\frac{1}{|S^*|-m+1}
+= \sum_{j=1}^{|S^*|}\frac{1}{j}
+= H(|S^*|) \le H(d).
+\]
+Como $\bigcup_{S^*\in\mathrm{OPT}} S^* = U$ y $p(e)>0$, al sumar sobre todos los conjuntos de $\mathrm{OPT}$ cada categoría de $U$ se cuenta al menos una vez:
+\[
+|\Ivor|
+= \sum_{e\in U} p(e)
+\le \sum_{S^*\in\mathrm{OPT}}\sum_{e\in S^*} p(e)
+\le H(d)\cdot|\mathrm{OPT}|
+\le H_r\cdot|\mathrm{OPT}|. \qedhere
+\]
+\end{proof}
+
+\subsubsection*{Función de eficiencia del algoritmo voraz}
+
+\begin{enumerate}
+    \item \textbf{Iteraciones del ciclo exterior.} Cada selección cubre al menos una categoría nueva y elige una interacción distinta, luego el ciclo ejecuta a lo sumo $\min(n,r)$ iteraciones.
+    \item \textbf{Costo por iteración.} Se inspeccionan las $n$ interacciones candidatas. Para cada interacción $i$ se cuenta $|S_i\cap P|$ consultando pertenencia en un conjunto hash ($O(1)$ en promedio por elemento), con costo $O(|S_i|)\subseteq O(r)$. Sumando sobre las $n$ interacciones, una iteración cuesta $O\bigl(\sum_{i=1}^{n}|S_i|\bigr)\subseteq O(n\cdot r)$, más $O(r)$ al retirar de $P$ las categorías recién cubiertas.
+    \item \textbf{Tiempo y espacio total.} Multiplicando el máximo de iteraciones por el costo por iteración (y sumando la verificación previa en $O(n\cdot r)$):
+    \begin{equation}
+    T(n,r) = O\bigl(n\cdot r\cdot\min(n,r)\bigr) \subseteq O(n r^2),
+    \qquad
+    S(n,r) = \Theta\Bigl(n+\sum_{i=1}^{n}|S_i|+r\Bigr).
+    \label{eq:cover}
+    \end{equation}
+\end{enumerate}
+
+\subsubsection*{Algoritmo exacto por fuerza bruta para instancias pequeñas ($n\le 25$)}
+
+Para verificar empíricamente el Teorema~\eqref{eq:cota}, \cd{set_cover.py} recorre por cardinal creciente $k=1,\ldots,n$ todas las $\binom{n}{k}$ combinaciones de $k$ interacciones y se detiene en la primera cuya unión cubra $U$. Construir la unión de $k$ conjuntos toma a lo sumo $c_1 k r$ operaciones (pues $|S_j|\le r$) y comprobar $U\subseteq\text{unión}$ toma a lo sumo $c_2 r$. En el peor caso:
+\begin{align}
+T_{\text{exacto}}(n,r)
+&\le \sum_{k=1}^{n}\binom{n}{k}(c_1 k r + c_2 r)
+= c_1 r \sum_{k=1}^{n} k\binom{n}{k} + c_2 r \sum_{k=1}^{n}\binom{n}{k} \nonumber\\
+&= c_1 r\cdot n\,2^{n-1} + c_2 r(2^{n}-1)
+= O(n\cdot r\cdot 2^{n}),
+\label{eq:cover-exacto}
+\end{align}
+usando $\sum_{k=1}^{n} k\binom{n}{k}=n\cdot 2^{n-1}$ y $\sum_{k=1}^{n}\binom{n}{k}=2^{n}-1$, con espacio auxiliar $O(n+r)$.
+
+\subsection{Validación experimental de la Parte 2}
+
+En el generador sintético ($r=\lfloor 0.8n\rfloor=\Theta(n)$ y $|S_i|\in[2,5]$, por lo que $d\le 5$ y $H(d)\le\frac{137}{60}\approx 2.2833$), evaluar $|S_i\cap P|$ cuesta $O(1)$ por interacción y se requieren $\Theta(n)$ iteraciones, prediciendo $T=\Theta(n^2)$ sobre esta familia (y no el peor caso $O(n^3)$). Tras reparar las 3, 7, 12, 15, 16 y 26 categorías que el azar dejó descubiertas antes de cronometrar, ambos lenguajes produjeron exactamente el mismo $|\Ivor|$:
+
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+\rowcolor{moradopastel}
+$n$ & $r$ & $|\Ivor|$ & Py (ms) & C++ (ms) & Py\,/\,C++ & Py\,/\,$n^2$ (ns) & C++\,/\,$n^2$ (ns) \\
+\midrule
+250  & 200  & 72  & 5.298 & 3.105 & 1.7 & 84.8 & 49.7 \\
+500  & 400  & 146 & 19.02 & 15.55 & 1.2 & 76.1 & 62.2 \\
+1000 & 800  & 285 & 87.41 & 35.34 & 2.5 & 87.4 & 35.3 \\
+1500 & 1200 & 433 & 172.8 & 90.83 & 1.9 & 76.8 & 40.4 \\
+2000 & 1600 & 572 & 350.8 & 159.8 & 2.2 & 87.7 & 40.0 \\
+3000 & 2400 & 873 & 774.3 & 378.0 & 2.0 & 86.0 & 42.0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figuras/parte2_setcover_voraz.pdf}
+    \caption{Validación experimental de la Parte~2 (Set Cover voraz) en escala log-log: tiempos medianos medidos en Python y C++ frente a las curvas teóricas $t_{\text{teórico}}=c\cdot n^2$ para la familia generada (conjuntos de 2 a 5 categorías y $r=\lfloor 0.8n\rfloor$).}
+    \label{fig:parte2-setcover}
+\end{figure}
+
+En la Figura~\ref{fig:parte2-setcover}, ambas series acompañan las rectas teóricas de pendiente~2 (exponentes empíricos $2.01$ en Python y $1.93$ en C++), concordando con la predicción cuadrática. Cabe precisar que este comportamiento $\Theta(n^2)$ corresponde específicamente a la familia generada (conjuntos pequeños de 2 a 5 categorías), y no al peor caso general $T(n,r)=O\bigl(n\cdot r\cdot\min(n,r)\bigr)$.
+
+El exponente empírico contra $n$ es $2.01$ en Python y $1.93$ en C++, confirmando el crecimiento $\Theta(n^2)$ predicho (con $t/n^2$ acotado entre $76$--$88\text{ ns}$ en Python y $35$--$62\text{ ns}$ en C++).
+
+\subsubsection*{Verificación empírica en el caso docente (\texttt{entrada\_G3})}
+
+Con $n=20$, $r=12$ y $d=4$, tanto Python ($0.042\text{ ms}$) como C++ ($0.051\text{ ms}$) eligen en el mismo orden E01, E16, E06 y E03 (cubriendo 4, 4, 3 y 1 categorías nuevas, $|\Ivor|=4$). Como $n=20\le 25$, el algoritmo exacto por fuerza bruta confirmó una cobertura mínima de tamaño $|\mathrm{OPT}|=4$ (E01, E03, E05 y E10), verificando la cota~\eqref{eq:cota}:
+\[
+\frac{|\Ivor|}{|\mathrm{OPT}|} = \frac{4}{4} = 1 \le H(4) = \frac{25}{12} \approx 2.0833 \le H_{12} \approx 3.1032.
+\]
+Las trazas de selección coincidentes en Python y C++ se encuentran en \cd{Informe/caso_docente/entrada_G3_py_setcover.csv} y \cd{entrada_G3_cpp_setcover.csv} (y los tiempos en \cd{entrada_G3_tiempos.csv}).
+
+\subsubsection*{Criterio de implementación para las variantes}
+
+La validación base confirma que Python y C++ obedecen exactamente las mismas funciones asintóticas ($\Theta(nB)$ y $\Theta(n^2)$) difiriendo únicamente en el factor constante (92--115$\times$ en mochila y 1.2--2.5$\times$ en \emph{set cover}). Por ello, las variantes obligatorias de la sección~\ref{sec:variantes} se desarrollan y validan en Python, donde los tiempos caen en escalas de milisegundos y segundos fáciles de contrastar sin ruido del reloj.
+
+% ============================================================================
+\section{Variantes obligatorias}
+\label{sec:variantes}
+% ============================================================================
+
+\subsection{Variante 1: Cobertura ponderada por costo de auditoría}
+\label{sec:var1}
+
+\subsubsection*{Formalización, tamaño de entrada y NP-dureza}
+
+Implementada en \cd{Algorithms/AlgorithmsPy/weighted_set_cover.py}, esta variante generaliza la Parte~2 asignando a cada opción candidata $j\in\{1,\ldots,M\}$ un subconjunto de categorías cubiertas $S_j\subseteq U$ y un costo de auditoría $a_j>0$. En el caso simple de una modalidad por interacción se tiene $M=n$; en el formato JSON del proyecto cada una de las $n$ etapas admite modalidades (\cd{parcial} y \cd{completa}), de modo que cada candidato es un par $(\text{etapa},\text{modalidad})$ ($M=2n$ en el generador sintético y $M=35$ en \cd{entrada_G3}).
+
+El tamaño de entrada es el par $(M,r)$ (por la misma independencia entre candidatos y categorías que en la Parte~2), con longitud binaria total
+\begin{equation}
+\Theta\Bigl(M + \sum_{j=1}^{M}|S_j| + r + \sum_{j=1}^{M}\log_2(a_j+2)\Bigr).
+\label{eq:tamano-wsc}
+\end{equation}
+
+Previa verificación de la factibilidad $\bigcup_{j=1}^{M} S_j = U$ en tiempo $O(M\cdot r)$, el objetivo es elegir una subfamilia $I\subseteq\{1,\ldots,M\}$ que cubra todo $U$ minimizando el costo total:
+\begin{equation}
+\min_{I\subseteq\{1,\ldots,M\}} a(I) = \sum_{j\in I} a_j
+\quad\text{sujeto a}\quad
+\bigcup_{j\in I} S_j = U.
+\label{eq:obj-wsc}
+\end{equation}
+El problema es NP-difícil de forma inmediata: toda instancia de cobertura sin pesos (sección~\ref{sec:np-p2}) se reduce a él en tiempo $O(n)$ asignando $M=n$ y costo unitario $a_j=1$ a cada interacción.
+
+\subsubsection*{Algoritmo voraz y conservación de la cota \texorpdfstring{$H(d)$}{H(d)}}
+
+Sea $C\subseteq U$ el conjunto de categorías ya cubiertas (inicialmente $C=\emptyset$). Mientras $C\neq U$, el algoritmo voraz elige el candidato de menor costo por categoría nueva cubierta:
+\begin{equation}
+j^* \;=\; \arg\min_{\substack{1 \le j \le M \\[3pt] |S_j \setminus C| > 0}} \; \frac{a_j}{|S_j \setminus C|},
+\label{eq:regla-chvatal}
+\end{equation}
+incorpora $j^*$ a $\Ivor$, actualiza $C\leftarrow C\cup S_{j^*}$ y suma $a_{j^*}$ al costo acumulado.
+
+\begin{teorema}[Cota del voraz ponderado; Chvátal, 1979~\cite{chvatal1979}]
+Si $\Ivor$ es la cobertura devuelta por~\eqref{eq:regla-chvatal}, $a^*$ es el costo total de una cobertura óptima $\mathrm{OPT}$ y $d=\max_{1\le j\le M}|S_j|\le r$, entonces la cota $H(d)$ se conserva:
+\begin{equation}
+a(\Ivor) \le H(d)\cdot a^* \le H_r\cdot a^*.
+\label{eq:cota-wsc}
+\end{equation}
+\end{teorema}
+
+\begin{proof}[Demostración]
+En cada iteración en que el voraz elige $S_{j^*}$ cubriendo $c=|S_{j^*}\setminus C|>0$ categorías nuevas, se reparte su costo $a_{j^*}$ uniformemente entre esas $c$ categorías, asignando a cada una el precio $p(e)=a_{j^*}/c$. Como cada elemento $e\in U$ se cubre por primera vez en una única iteración, $\sum_{e\in U} p(e)=\sum_{j\in \Ivor} a_j = a(\Ivor)$.
+
+Considérese cualquier conjunto óptimo $S_k\in\mathrm{OPT}$ de costo $a_k$, y numérense sus elementos $e_1,\ldots,e_{|S_k|}$ en el orden en que el voraz los cubre (rompiendo empates arbitrariamente). Justo antes de cubrir $e_m$, al menos los $|S_k|-m+1$ elementos $\{e_m,\ldots,e_{|S_k|}\}$ de $S_k$ permanecen sin cubrir, de modo que $|S_k\setminus C|\ge |S_k|-m+1>0$. Como $S_k$ es candidato disponible y~\eqref{eq:regla-chvatal} minimiza la razón costo por categoría nueva:
+\[
+p(e_m)
+= \frac{a_{j^*}}{|S_{j^*}\setminus C|}
+\le \frac{a_k}{|S_k\setminus C|}
+\le \frac{a_k}{|S_k|-m+1}.
+\]
+Sumando sobre todo $S_k$:
+\[
+\sum_{e\in S_k} p(e)
+\le \sum_{m=1}^{|S_k|}\frac{a_k}{|S_k|-m+1}
+= a_k \sum_{j=1}^{|S_k|}\frac{1}{j}
+= a_k\cdot H(|S_k|)
+\le a_k\cdot H(d).
+\]
+Dado que $\bigcup_{S_k\in\mathrm{OPT}} S_k = U$ y $p(e)>0$, sumar sobre todos los conjuntos de $\mathrm{OPT}$ cuenta cada $e\in U$ al menos una vez:
+\[
+a(\Ivor)
+= \sum_{e\in U} p(e)
+\le \sum_{S_k\in\mathrm{OPT}}\sum_{e\in S_k} p(e)
+\le H(d)\sum_{S_k\in\mathrm{OPT}} a_k
+= H(d)\cdot a^*
+\le H_r\cdot a^*. \qedhere
+\]
+\end{proof}
+
+\subsubsection*{Derivación de la función de eficiencia}
+
+Contando operaciones en \cd{weighted_set_cover.py}:
+\begin{enumerate}
+    \item La verificación previa de factibilidad recorre los $M$ candidatos en $O\bigl(M+\sum_{j=1}^{M}|S_j|+r\bigr)\subseteq O(M\cdot r)$.
+    \item Cada iteración del ciclo \cd{while} añade al menos una categoría nueva a $C$ y selecciona un candidato con $|S_j\setminus C|>0$ (nunca repite uno ya cubierto), dando a lo sumo $\min(M,r)$ iteraciones.
+    \item En cada iteración se inspeccionan los $M$ candidatos: calcular $S_j\setminus C$ sobre conjuntos hash cuesta $O(|S_j|)\subseteq O(r)$, y evaluar $a_j/|S_j\setminus C|$ más la comparación cuesta $O(1)$. Al final de la vuelta se actualiza $C$ en $O(d)\subseteq O(r)$ (el ordenamiento de las categorías nuevas solo formatea la traza y el CSV, no interviene en la selección ni en la actualización de $C$, por lo que no hace parte del algoritmo voraz y se excluye del conteo). Así, cada iteración cuesta $O\bigl(\sum_{j=1}^{M}|S_j|+M+r\bigr)\subseteq O(M\cdot r)$.
+    \item Multiplicando iteraciones por costo por iteración:
+    \begin{equation}
+    T_{\text{pond}}(M,r) = O\bigl(M\cdot r\cdot\min(M,r)\bigr) \subseteq O(M r^2),
+    \qquad
+    S(M,r) = \Theta\Bigl(M+\sum_{j=1}^{M}|S_j|+r\Bigr).
+    \label{eq:t-wsc}
+    \end{equation}
+\end{enumerate}
+Cuando $M=\Theta(n)$ ($M=n$ o $M=2n$), se conserva la clase $O\bigl(n\cdot r\cdot\min(n,r)\bigr)$. Sobre la familia del generador ($M=2n$, $r=\Theta(n)$, $d\le 5$), la predicción es $\Theta(n^2)$ en tiempo y $\Theta(n)$ en espacio.
+
+\subsubsection*{Validación experimental de la Variante 1}
+
+En el caso docente \cd{entrada_G3} ($n=20$, $M=35$, $r=12$, $d=4$), el voraz cubre las 12 categorías en 5 pasos con costo $a(\Ivor)=25$:
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}clrrl@{}}
+\toprule
+\rowcolor{moradopastel}
+Paso & Candidato & Costo $a_j$ & $a_j / |S_j\setminus C|$ & Categorías nuevas cubiertas \\
+\midrule
+1 & \cd{E01_parcial}  & 3 & 1.50 & R01, R02 \\
+2 & \cd{E12_completa} & 7 & 1.75 & R03, R07, R09, R12 \\
+3 & \cd{E13_completa} & 6 & 2.00 & R05, R06, R11 \\
+4 & \cd{E11_completa} & 6 & 3.00 & R04, R10 \\
+5 & \cd{E18_parcial}  & 3 & 3.00 & R08 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+El costo mínimo exacto $a^*$ en las instancias pequeñas se obtiene mediante búsqueda exacta por ramificación y poda (\cd{cobertura_ponderada_exacta} en \cd{weighted_set_cover_and_accelerate_stages.py}), que parte de la solución voraz como cota superior inicial y poda únicamente ramas que demostrablemente no pueden mejorar el óptimo (costo acumulado $\ge$ mejor costo con $a_j>0$, unión de los sufijos restantes insuficiente para cubrir $U$, o candidatos sin categorías nuevas). En \cd{entrada_G3}, el óptimo exacto es $a^*=24$ (\cd{E01_parcial}, \cd{E18_completa}, \cd{E19_completa}, \cd{E20_completa}), dando una razón $25/24\approx 1.0417\le H(4)=\frac{25}{12}\approx 2.0833$. El script reproducible \cd{Informe/correr_variante1.py} contrastó además~\eqref{eq:cota-wsc} en cinco instancias sintéticas pequeñas (\cd{Informe/datos/validacion_cota_variante1.csv}):
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\rowcolor{moradopastel}
+Instancia & $n$ & $M$ & $r$ & $d$ & $a(\Ivor)$ & $a^*$ & Razón & $H(d)$ \\
+\midrule
+\cd{entrada_G3}   & 20 & 35 & 12 & 4 & 25 & 24 & 1.0417 & 2.0833 \\
+\cd{sintetica_N8} &  8 & 16 &  6 & 5 & 18 & 12 & 1.5000 & 2.2833 \\
+\cd{sintetica_N10}& 10 & 20 &  8 & 5 & 14 & 10 & 1.4000 & 2.2833 \\
+\cd{sintetica_N12}& 12 & 24 &  9 & 5 & 30 & 21 & 1.4286 & 2.2833 \\
+\cd{sintetica_N15}& 15 & 30 & 12 & 5 & 20 & 18 & 1.1111 & 2.2833 \\
+\cd{sintetica_N18}& 18 & 36 & 14 & 5 & 29 & 22 & 1.3182 & 2.2833 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+En todas las instancias la razón empírica quedó entre $1.04$ y $1.50$, cumpliendo estrictamente $a(\Ivor)/a^*\le H(d)\le H_r$. Incluso en el caso más desfavorable observado (\cd{sintetica_N8}, razón $1.50$ con $d=5$), el sobrecosto del 50\,\% queda holgadamente por debajo del límite teórico $H(5)=\frac{137}{60}\approx 2.2833$ (consume menos del 40\,\% del exceso máximo permitido, $H(5)-1\approx 1.2833$): aunque la cota $H(d)$ es ajustada en instancias adversariales construidas para forzar al voraz, en instancias aleatorias del generador la brecha suele mantenerse moderada. En los seis tamaños sintéticos grandes (\cd{Informe/datos/tiempos_variante1.csv}):
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+\rowcolor{moradopastel}
+$n$ & $M=2n$ & $r$ & $|\Ivor|$ & Costo $a(\Ivor)$ & Tiempo (ms) & Tiempo\,/\,$n^2$ (ns) \\
+\midrule
+250  &  500 &  200 &  107 &  465 &   10.46 & 167.44 \\
+500  & 1000 &  400 &  217 &  931 &   45.35 & 181.39 \\
+1000 & 2000 &  800 &  430 & 1775 &  181.77 & 181.77 \\
+1500 & 3000 & 1200 &  653 & 2741 &  418.65 & 186.07 \\
+2000 & 4000 & 1600 &  875 & 3557 &  749.88 & 187.47 \\
+3000 & 6000 & 2400 & 1302 & 5414 & 1781.38 & 197.93 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figuras/variante1_setcover_ponderado.pdf}
+    \caption{Validación experimental de la Variante~1 (Set Cover ponderado de Chvátal en Python): tiempo mediano frente a la curva teórica $t_{\text{teórico}}=c\cdot n^2$ válida para la familia generada ($M=2n$, $r=\lfloor 0.8n\rfloor$ y conjuntos de 2 a 5 categorías).}
+    \label{fig:var1-ponderado}
+\end{figure}
+
+Como se observa en la Figura~\ref{fig:var1-ponderado}, el tiempo medido sigue de cerca la parábola teórica $c\cdot n^2$ con exponente empírico $2.07$ (cociente máx/mín de $t/n^2$ igual a $1.18$). Al igual que en la Parte~2, esta cota cuadrática aplica únicamente a la familia generada (conjuntos de 2 a 5 categorías), mientras que el peor caso general sigue siendo $T_{\text{pond}}(M,r)=O\bigl(M\cdot r\cdot\min(M,r)\bigr)$. El ligero ascenso de $t/n^2$ de $167.4$ a $197.9\text{ ns}$ (un factor de $1.18\times$ frente a un crecimiento de $144\times$ en $n^2$) no contradice $\Theta(n^2)$: la notación asintótica exige acotación entre constantes y, al crecer las estructuras en CPython, disminuye la localidad de caché en hardware real (efecto de constante, no de complejidad asintótica).
+
+\subsection{Variante 2: Combinación de las dos partes bajo un presupuesto conjunto}
+\label{sec:var2}
+
+\subsubsection*{Formalización y tamaño de la entrada}
+
+Implementada en \cd{Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py}, esta variante unifica ambas decisiones bajo un único presupuesto entero $B\ge 0$: la auditoría debe cubrir obligatoriamente todas las categorías de riesgo y el presupuesto sobrante se usa para acelerar etapas de la cadena:
+\begin{equation}
+\max_{I,\,x\in\{0,1\}^{n}} \sum_{i=1}^{n} d_i x_i
+\quad\text{sujeto a}\quad
+\bigcup_{j\in I} S_j = U,
+\qquad
+\sum_{j\in I} a_j + \sum_{i=1}^{n} c_i x_i \le B.
+\label{eq:obj-conjunto}
+\end{equation}
+
+El tamaño de entrada es la tupla $(n,M,r,B)$ (junto con la codificación en bits de~\eqref{eq:tamano-bits} y~\eqref{eq:tamano-wsc}). El problema es factible si y solo si $\bigcup_{j=1}^{M} S_j = U$ y el costo mínimo de auditoría cumple $a^*\le B$; además es NP-difícil porque contiene como casos particulares tanto la aceleración de la cadena ($U=\emptyset$) como la cobertura ponderada.
+
+\subsubsection*{Descomposición de la solución exacta}
+
+Sea $f(b)=DP[n][b]$ la máxima reducción de tiempo obtenible por la programación dinámica~\eqref{eq:dp} con presupuesto entero $b\in\{0,\ldots,B\}$.
+
+\begin{proposicion}[Separación óptima bajo presupuesto conjunto]
+Si $a^*\le B$ es el costo mínimo de una cobertura ponderada exacta $I^*$, entonces la solución exacta de~\eqref{eq:obj-conjunto} consiste en resolver primero la cobertura ponderada de costo mínimo $a^*$ y luego la programación dinámica con presupuesto $B-a^*$, alcanzando la reducción óptima $f(B-a^*)$.
+\end{proposicion}
+
+\begin{proof}[Demostración]
+La función $f(b)$ es monótona no decreciente: para cualesquiera $0\le b_1\le b_2$, todo vector $x\in\{0,1\}^{n}$ con $\sum c_i x_i\le b_1$ cumple también $\sum c_i x_i\le b_2$, por lo que $f(b_1)\le f(b_2)$.
+
+Dada cualquier solución factible $(I,x)$ de~\eqref{eq:obj-conjunto}, por definición de $a^*$ se tiene $a(I)\ge a^*$, de donde $\sum c_i x_i \le B-a(I)\le B-a^*$ y, por monotonicidad, $\sum d_i x_i \le f\bigl(B-a(I)\bigr)\le f(B-a^*)$.
+
+Recíprocamente, el par $(I^*,x^*)$ formado por una cobertura óptima $I^*$ de costo $a^*$ y una aceleración óptima $x^*$ de la DP con presupuesto $B-a^*$ cubre $U$, cumple $a(I^*)+\sum c_i x_i^*\le a^*+(B-a^*)=B$ y alcanza exactamente la cota superior $f(B-a^*)$.
+\end{proof}
+
+\subsubsection*{Uso del voraz de cobertura y análisis teórico de la pérdida de reducción}
+
+Al reemplazar $I^*$ (NP-difícil) por la cobertura voraz $\Ivor$ de Chvátal (sección~\ref{sec:var1}), su costo cumple por~\eqref{eq:cota-wsc}:
+\[
+a^* \le a(\Ivor) \le H(d)\cdot a^*.
+\]
+Siempre que $a(\Ivor)\le B$ —garantizado para cualquier instancia si $B\ge H(d)\cdot a^*$; en cambio, si $a^*\le B < a(\Ivor)$, el exceso del voraz puede impedir cubrir $U$ dentro de $B$—, combinar $\Ivor$ con la DP sobre el presupuesto restante $b_V=B-a(\Ivor)$ produce una solución factible de reducción $f(b_V)$.
+
+El exceso de gasto en auditoría es $\Delta a = a(\Ivor)-a^*\in\bigl[0,\,(H(d)-1)a^*\bigr]$, ocasionando una pérdida de reducción de tiempo
+\begin{equation}
+\Delta R
+= f(B-a^*) - f\bigl(B-a(\Ivor)\bigr)
+\le f(B-a^*) - f\bigl(\max\bigl(0,\lfloor B - H(d)\cdot a^*\rfloor\bigr)\bigr).
+\label{eq:perdida-dp}
+\end{equation}
+
+Aprovechando que una \emph{única} ejecución de la programación dinámica hasta $B$ (en $\Theta(nB)$) llena la última fila $DP[n][0\ldots B]$ con la mejor reducción para todos los presupuestos posibles, el programa evalúa en tiempo $O(1)$ los tres escenarios: exacto ($b^*=B-a^*$), voraz ($b_V=B-a(\Ivor)$) y peor caso teórico ($b_{\text{PC}}=\max(0,\lfloor B-H(d)\cdot a^*\rfloor)$).
+
+Analíticamente, sean $\rho_{\max}=\max_{1\le i\le n,\,c_i>0}(d_i/c_i)$ y $c_{\max}=\max_{1\le i\le n} c_i$. Dada una aceleración óptima $x^*$ con presupuesto $B-a^*$, si su costo no supera $B-a(\Ivor)$ entonces $\Delta R=0$. En caso contrario ($\Delta a>0$), retirando etapas de $x^*$ una a una hasta liberar al menos $\Delta a$ unidades de costo, antes de la última etapa retirada se habían liberado a lo sumo $\Delta a - 1$ unidades, por lo que el costo total retirado es a lo sumo $\Delta a + c_{\max} - 1$. Como cada etapa retirada aporta a lo sumo $\rho_{\max} c_i$ de reducción y el subconjunto remanente es factible para $B-a(\Ivor)$, queda demostrada la cota discreta:
+\begin{equation}
+\Delta R
+\le \rho_{\max}\bigl(\Delta a + c_{\max} - 1\bigr)
+\le \rho_{\max}\Bigl(\bigl(H(d)-1\bigr)a^* + c_{\max} - 1\Bigr),
+\label{eq:cota-perdida}
+\end{equation}
+donde el término $c_{\max}-1$ refleja los saltos discretos propios de la mochila 0/1.
+
+\subsubsection*{Función de eficiencia}
+
+La solución exacta (ramificación y poda acotada por el voraz y sufijos de alcanzabilidad + DP hasta $B$) tiene costo $O(M\cdot r\cdot 2^M + nB)$ en el peor caso (limitada en código a $M\le 60$). La solución híbrida (voraz de Chvátal + DP hasta $B$) tiene eficiencia
+\begin{equation}
+T_{\text{conj}}^{\text{híb}}(n,M,r,B) = O\bigl(M\cdot r\cdot\min(M,r) + nB\bigr),
+\label{eq:t-var2}
+\end{equation}
+con espacio $\Theta(nB + M + \sum|S_j| + r)$. Sobre la familia del generador ($M=2n$, $r=\Theta(n)$, $d\le 5$ y $B=\lfloor 1.4\,B_{\text{acel}}\rfloor=\Theta(n)$), ambos términos son $\Theta(n^2)$, por lo que el algoritmo híbrido completo es $\Theta(n^2)$ en tiempo y espacio.
+
+\subsubsection*{Validación experimental de la Variante 2}
+
+El script reproducible \cd{Informe/correr_variante2.py} evaluó los tres escenarios sobre $DP[n][\cdot]$ en \cd{entrada_G3} ($B=100$) y cinco instancias sintéticas pequeñas (\cd{Informe/datos/comparacion_variante2.csv}):
+
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\toprule
+\rowcolor{moradopastel}
+Instancia & $B$ & $a^*$ & $a(\Ivor)$ & $b^*$ & $b_V$ & $b_{\text{PC}}$ & $R^*$ & $R_V$ & $\Delta R$ (\%) & $\Delta R_{\text{PC}}$ \\
+\midrule
+\cd{entrada_G3}    & 100 & 24 & 25 & 76 & 75 & 50 & 58 & 57 & 1 (1.72\,\%)  & 20 \\
+\cd{sintetica_N8}  &  33 & 12 & 18 & 21 & 15 &  5 & 25 & 18 & 7 (28.00\,\%) & 18 \\
+\cd{sintetica_N10} &  49 & 10 & 14 & 39 & 35 & 26 & 38 & 32 & 6 (15.79\,\%) & 13 \\
+\cd{sintetica_N12} &  62 & 21 & 30 & 41 & 32 & 14 & 42 & 34 & 8 (19.05\,\%) & 28 \\
+\cd{sintetica_N15} &  77 & 18 & 20 & 59 & 57 & 35 & 52 & 50 & 2 (3.85\,\%)  & 14 \\
+\cd{sintetica_N18} &  96 & 22 & 29 & 74 & 67 & 45 & 72 & 65 & 7 (9.72\,\%)  & 26 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+En \cd{entrada_G3}, el exceso $\Delta a=1$ produce una pérdida real de apenas $\Delta R=1$ unidad (1.72\,\% sobre $R^*=58$), muy inferior a la pérdida máxima teórica $\Delta R_{\text{PC}}=20$ (34.48\,\%) cuando $H(4)\cdot a^*=50$ ($b_{\text{PC}}=50$, $R_{\text{PC}}=38$). En todas las instancias la pérdida empírica se ubicó ampliamente por debajo de $\Delta R_{\text{PC}}$, con razón $\Delta R/\Delta a\in[0.89,1.50]$.
+
+Para el escalamiento de la solución híbrida en los seis tamaños grandes (\cd{Informe/datos/tiempos_variante2.csv}):
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+\rowcolor{moradopastel}
+$n$ & $B$ & $a(\Ivor)$ & $b_V$ & Reducción & Voraz (ms) & DP (ms) & Total (ms) \\
+\midrule
+250  &  1407 &  465 &   942 &   982 &   17.23 &   46.30 &    63.54 \\
+500  &  2784 &  931 &  1853 &  1881 &   72.11 &  222.36 &   290.43 \\
+1000 &  5636 & 1775 &  3861 &  3925 &  321.76 &  949.19 &  1270.95 \\
+1500 &  8559 & 2741 &  5818 &  5947 &  656.82 & 2047.67 &  2703.31 \\
+2000 & 11208 & 3557 &  7651 &  7881 & 1195.86 & 3737.59 &  4933.44 \\
+3000 & 16819 & 5414 & 11405 & 11738 & 2794.81 & 8756.51 & 11586.27 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figuras/variante2_hibrido.pdf}
+    \caption{Validación experimental de la Variante~2 (solución híbrida bajo presupuesto conjunto en Python): desglose de tiempos del voraz ponderado, la DP conjunta y el tiempo total medido frente a la curva teórica $t_{\text{teórico}}=c\cdot n^2$ para el total.}
+    \label{fig:var2-hibrido}
+\end{figure}
+
+La Figura~\ref{fig:var2-hibrido} contrasta el tiempo total medido contra la curva teórica $c\cdot n^2$ (exponente empírico $2.10$) y muestra que la tabla DP aporta de forma constante cerca del 75\,\% del costo total. El crecimiento $\Theta(n^2)$ de esta curva corresponde a la familia generada —donde el voraz opera sobre conjuntos de 2 a 5 categorías y el presupuesto conjunto cumple $B=\Theta(n)$—, y no al peor caso general $O\bigl(M\cdot r\cdot\min(M,r)+nB\bigr)$.
+
+El exponente empírico total ($n=250$ a $n=3000$) es $2.10$, confirmando la complejidad $\Theta(n^2)$ de~\eqref{eq:t-var2} sobre la familia del generador, con el llenado de la tabla DP concentrando de forma constante alrededor del 75\,\% del tiempo total (72.9\,\% a 76.6\,\%).
+
+\begin{thebibliography}{9}
+
+\bibitem{chvatal1979}
+Chvátal, V. (1979). A greedy heuristic for the set-covering problem. \emph{Mathematics of Operations Research}, 4(3), 233--235.
+
+\bibitem{johnson1974}
+Johnson, D. S. (1974). Approximation algorithms for combinatorial problems. \emph{Journal of Computer and System Sciences}, 9(3), 256--278.
+
+\bibitem{karp1972}
+Karp, R. M. (1972). Reducibility among combinatorial problems. En R. E. Miller y J. W. Thatcher (Eds.), \emph{Complexity of Computer Computations} (pp. 85--103). Plenum Press.
+
+\bibitem{thealgorithms}
+The Algorithms. 0/1 Knapsack. En \emph{C-Plus-Plus}. \url{https://github.com/TheAlgorithms/C-Plus-Plus/blob/master/dynamic_programming/0_1_knapsack.cpp}
+
+\end{thebibliography}
+
+\end{document}
