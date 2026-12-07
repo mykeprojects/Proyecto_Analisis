@@ -172,6 +172,171 @@ def enumeracion_exacta_subconjuntos(
       "tiempo_ms": (t_fin - t_inicio) * 1000.0,
   }
 
+def regla_2_exploracion(etapas: List[Dict[str, Any]],
+    ids: List[str],
+    idx_map: Dict[str, int],
+    preds: List[List[int]],
+    topo: List[int],
+    succs: List[List[int]],
+    acelerados: List[int],
+    presupuesto_restante: int,
+    historial_pasos: List[str],
+    presupuesto_total: int,
+) -> Dict[str, Any]:
+  
+  _, ruta_critica = ruta_mas_larga_dag(
+      etapas, ids, preds, topo, acelerados, succs
+  )
+
+  candidatos = []
+  vistos = set()
+  for nid in ruta_critica:
+    i = idx_map[nid]
+    if i in vistos:
+      continue
+    vistos.add(i)
+    costo_i = etapas[i]["costo_aceleracion"]
+    red_i = etapas[i]["reduccion_tiempo_si_acelera"]
+    if not acelerados[i] and red_i > 0 and costo_i <= presupuesto_restante:
+      ratio = Fraction(red_i, costo_i) if costo_i > 0 else Fraction(10**18, 1)
+      clave = (ratio, red_i, -i)
+      candidatos.append((clave, costo_i, red_i, i))
+
+  candidatos.sort(key=lambda x: x[0], reverse=True)
+  top_dos = candidatos[:2]
+
+  if top_dos:
+    mejores_resultados: List[Dict[str, Any]] = []
+    for _, costo_sel, red_sel, idx_sel in top_dos:
+      rama_acel = acelerados.copy()
+      rama_acel[idx_sel] = 1
+      rama_pres = presupuesto_restante - costo_sel
+      ratio_str = f"{red_sel / costo_sel:.2f}" if costo_sel > 0 else "inf"
+      rama_hist = historial_pasos + [
+          f"{ids[idx_sel]} (costo={costo_sel}, red={red_sel}, ratio={ratio_str})"
+      ]
+      res_rama = regla_2_exploracion(etapas, ids, idx_map, preds,topo, succs,rama_acel, rama_pres,rama_hist, presupuesto_total,)
+      mejores_resultados.append(res_rama)
+
+    return min(mejores_resultados, key=lambda r: r["duracion_final"])
+
+  # Si no hay más aceleraciones directas, intenta Regla 1 (swap)
+  hubo_swap, acelerados, presupuesto_restante = regla_1_swap(
+      etapas,
+      ids,
+      idx_map,
+      preds,
+      topo,
+      succs,
+      acelerados,
+      presupuesto_restante,
+      historial_pasos,
+  )
+  if hubo_swap:
+    return regla_2_exploracion(
+        etapas,
+        ids,
+        idx_map,
+        preds,
+        topo,
+        succs,
+        acelerados,
+        presupuesto_restante,
+        historial_pasos,
+        presupuesto_total,
+    )
+
+  n = len(etapas)
+  duracion_final, ruta_final = ruta_mas_larga_dag(
+      etapas, ids, preds, topo, acelerados, succs
+  )
+  return {
+      "duracion_final": duracion_final,
+      "costo_usado": presupuesto_total - presupuesto_restante,
+      "presupuesto_restante": presupuesto_restante,
+      "etapas_aceleradas": [ids[i] for i in range(n) if acelerados[i]],
+      "pasos": historial_pasos,
+      "ruta_critica": ruta_final,
+  }
+
+def regla_1_swap( etapas: List[Dict[str, Any]],
+    ids: List[str],
+    idx_map: Dict[str, int],
+    preds: List[List[int]],
+    topo: List[int],
+    succs: List[List[int]],
+    acelerados: List[int],
+    presupuesto_restante: int,
+    historial_pasos: List[str],
+) -> Tuple[bool, List[int], int]:
+  n = len(etapas)
+  duracion_actual, ruta_critica = ruta_mas_larga_dag(etapas, ids, preds,topo, acelerados,succs)
+  candidatos_rc: List[int] = []
+  for nid in ruta_critica:
+    i = idx_map[nid]
+    if not acelerados[i] and etapas[i]["reduccion_tiempo_si_acelera"] > 0:
+      if i not in candidatos_rc:
+        candidatos_rc.append(i)
+  mejor_swap = None 
+  for j in range(n):
+    if acelerados[j]:
+      presupuesto_con_swap = presupuesto_restante + etapas[j]["costo_aceleracion"]
+      for i in candidatos_rc:
+        if i == j:
+          continue
+        costo_i = etapas[i]["costo_aceleracion"]
+        if costo_i <= presupuesto_con_swap:
+          prueba = acelerados.copy()
+          prueba[j] = 0
+          prueba[i] = 1
+          nueva_dur, _ = ruta_mas_larga_dag(etapas, ids, preds, topo, prueba, succs)
+          if nueva_dur < duracion_actual:
+            if mejor_swap is None or nueva_dur < mejor_swap[0]:
+              mejor_swap = (nueva_dur, presupuesto_con_swap - costo_i,j,i,)
+
+  if mejor_swap is not None:
+    _, nuevo_presupuesto, j_quitar, i_poner = mejor_swap
+    acelerados[j_quitar] = 0
+    acelerados[i_poner] = 1
+    historial_pasos.append(f"SWAP: -{ids[j_quitar]} / +{ids[i_poner]} "
+        f"(costo_nuevo={etapas[i_poner]['costo_aceleracion']})"
+    )
+    return True, acelerados, nuevo_presupuesto
+  return False, acelerados, presupuesto_restante
+
+def mitades(
+    etapas: List[Dict[str, Any]],
+    ids: List[str],
+    preds: List[List[int]],
+) -> Tuple[List[str], Dict[str, int], List[List[int]], List[int], List[List[int]]]:
+  m = len(etapas)
+  sub_ids = list(ids)
+  sub_idx_map = {nid: idx for idx, nid in enumerate(sub_ids)}
+  sub_preds: List[List[int]] = [[] for _ in range(m)]
+  sub_succs: List[List[int]] = [[] for _ in range(m)]
+  in_deg = [0] * m
+
+  for v in range(m):
+    for u in preds[v]:
+      if 0 <= u < m:
+        sub_preds[v].append(u)
+        sub_succs[u].append(v)
+        in_deg[v] += 1
+
+  cola = [i for i in range(m) if in_deg[i] == 0]
+  topo: List[int] = []
+  while cola:
+    u = cola.pop(0)
+    topo.append(u)
+    for v in sub_succs[u]:
+      in_deg[v] -= 1
+      if in_deg[v] == 0:
+        cola.append(v)
+
+  if len(topo) < m:
+    topo = list(range(m))
+
+  return sub_ids, sub_idx_map, sub_preds, topo, sub_succs
 
 def heuristica_ruta_critica(
     etapas: List[Dict[str, Any]],
@@ -181,14 +346,43 @@ def heuristica_ruta_critica(
     topo: List[int],
     presupuesto: int,
     succs: Optional[List[List[int]]] = None,
+    partir_en_dos: bool = True,
 ) -> Dict[str, Any]:
-  """Heurística iterativa en O(n * (n + m)): en cada paso recalcula la ruta crítica
-
-  (lexicográficamente menor en caso de empate) y acelera entre sus etapas
-  factibles la de mayor razón d_i / c_i; si empatan, mayor d_i y luego menor índice.
-  """
   n = len(etapas)
   t_inicio = time.perf_counter()
+
+  if partir_en_dos and n > 1:
+    mitad = n // 2
+    mitades_info = [
+        (
+            "mitad_1",
+            etapas[:mitad],
+            ids[:mitad],
+            preds[:mitad],
+        ),
+        (
+            "mitad_2",
+            etapas[mitad:],
+            ids[mitad:],
+            [
+                [u - mitad for u in preds[v] if u >= mitad]
+                for v in range(mitad, n)
+            ],
+        ),
+    ]
+
+    resultados_mitades: List[Dict[str, Any]] = []
+    for nombre_mitad, sub_etapas, sub_ids_raw, sub_preds_raw in mitades_info:
+      s_ids, s_idx_map, s_preds, s_topo, s_succs = mitades(sub_etapas, sub_ids_raw, sub_preds_raw)
+      res_m = regla_2_exploracion(sub_etapas, s_ids, s_idx_map, s_preds, s_topo, s_succs, [0] * len(sub_etapas), presupuesto, [], presupuesto,)
+      res_m["mitad_ganadora"] = nombre_mitad
+      resultados_mitades.append(res_m)
+
+    ganador = min(resultados_mitades, key=lambda r: r["duracion_final"])
+    t_fin = time.perf_counter()
+    ganador["tiempo_ms"] = (t_fin - t_inicio) * 1000.0
+    ganador["resultados_mitades"] = resultados_mitades
+    return ganador
 
   if succs is None:
     succs = [[] for _ in range(n)]
@@ -196,58 +390,10 @@ def heuristica_ruta_critica(
       for u in preds[v]:
         succs[u].append(v)
 
-  acelerados = [0] * n
-  presupuesto_restante = presupuesto
-  historial_pasos: List[str] = []
-
-  while True:
-    _, ruta_critica = ruta_mas_larga_dag(
-        etapas, ids, preds, topo, acelerados, succs
-    )
-
-    mejor_clave = None
-    mejor_info = None
-    for nid in ruta_critica:
-      i = idx_map[nid]
-      costo_i = etapas[i]["costo_aceleracion"]
-      red_i = etapas[i]["reduccion_tiempo_si_acelera"]
-      if not acelerados[i] and red_i > 0 and costo_i <= presupuesto_restante:
-        ratio = (
-            Fraction(red_i, costo_i) if costo_i > 0 else Fraction(10**18, 1)
-        )
-        # Desempate: mayor d_i/c_i, luego mayor d_i, luego menor índice
-        clave = (ratio, red_i, -i)
-        if mejor_clave is None or clave > mejor_clave:
-          mejor_clave = clave
-          mejor_info = (costo_i, red_i, i)
-
-    if mejor_info is None:
-      break
-
-    costo_sel, red_sel, idx_sel = mejor_info
-
-    acelerados[idx_sel] = 1
-    presupuesto_restante -= costo_sel
-    ratio_str = f"{red_sel / costo_sel:.2f}" if costo_sel > 0 else "inf"
-    historial_pasos.append(
-        f"{ids[idx_sel]} (costo={costo_sel}, red={red_sel},"
-        f" ratio={ratio_str})"
-    )
-
-  duracion_final, ruta_final = ruta_mas_larga_dag(
-      etapas, ids, preds, topo, acelerados, succs
-  )
+  resultado = regla_2_exploracion(etapas, ids, idx_map, preds, topo, succs, [0] * n, presupuesto,[],presupuesto,)
   t_fin = time.perf_counter()
-
-  return {
-      "duracion_final": duracion_final,
-      "costo_usado": presupuesto - presupuesto_restante,
-      "presupuesto_restante": presupuesto_restante,
-      "etapas_aceleradas": [ids[i] for i in range(n) if acelerados[i]],
-      "pasos": historial_pasos,
-      "ruta_critica": ruta_final,
-      "tiempo_ms": (t_fin - t_inicio) * 1000.0,
-  }
+  resultado["tiempo_ms"] = (t_fin - t_inicio) * 1000.0
+  return resultado
 
 
 def construir_contraejemplo_no_optimo() -> Dict[str, Any]:
@@ -443,7 +589,6 @@ def ejecutar_analisis(
   guardar_csv(
       ruta_csv, n, m, presupuesto, dur_base, ruta_base, res_exacto, res_heuristica
   )
-
   print(f"=== Archivo: {nombre_origen} | n={n}, m={m} | Presupuesto B: {presupuesto} ===")
   print(
       f"Duración base (sin acelerar): {dur_base} | Ruta crítica:"
