@@ -322,44 +322,135 @@ Más allá de que ambas implementaciones ejecutan la misma lógica algorítmica 
 
 ---
 
-## 8. Actualización de Segunda Entrega: Formatos y Módulos Nuevos (G3 · 2 integrantes)
+## 8. Actualización de Segunda Entrega: Variantes y Módulos Nuevos (G3 · 2 integrantes)
 
 Todos los módulos de la segunda entrega se implementaron en Python usando exclusivamente la biblioteca estándar (`argparse`, `collections`, `csv`, `datetime`, `fractions`, `itertools`, `json`, `pathlib`, `sys`, `time`), conservando intactos los ejecutables y resultados de la primera entrega.
 
 ### 8.1. Extensiones en el formato JSON de entrada
 
-Además de los bloques de la primera entrega, los módulos nuevos consumen los siguientes campos (cuando están presentes en el archivo de `Test_Data/`):
+Además de los bloques descritos en la sección 6.1, los módulos nuevos consumen los siguientes campos (cuando están presentes en el archivo de `Test_Data/`):
 
 * **`parametros.presupuesto_conjunto_aceleracion_y_auditoria`** *(entero $\ge 0$)*: presupuesto único $B$ usado por la Variante 2 para cubrir simultáneamente auditoría y aceleración.
 * **`etapas[i].variaciones_auditoria`** *(lista de `{id, costo, riesgos_cubiertos}`)*: modalidades de auditoría con costo positivo $a_j > 0$. Si una entrada omite este arreglo, los módulos de Variantes 1 y 2 toman automáticamente como respaldo **`etapas[i].costo_auditoria`** junto con **`etapas[i].riesgos_cubiertos_auditoria_completa`**.
-* **`flujo`** *(lista de `{origen, destino}`)*: en la Variante 3 define un grafo acíclico dirigido (DAG) general o paralelo sin cruce (no necesariamente una cadena secuencial). La presencia de ciclos se detecta al construir el orden topológico (Kahn) y aborta con `ValueError`.
+* **`flujo`** *(lista de `{origen, destino}`)*: en la Variante 3 define un grafo acíclico dirigido (DAG) general o paralelo (no necesariamente una cadena secuencial). La presencia de ciclos se detecta al construir el orden topológico (Kahn) y aborta con `ValueError`.
 
-### 8.2. Módulos nuevos y formatos de salida CSV
+---
 
-1. **Variante 1 — Cobertura ponderada por costo ([`weighted_set_cover.py`](Algorithms/AlgorithmsPy/weighted_set_cover.py)):**
-   * **Algoritmos:** verificación de factibilidad en $O(Mr)$, voraz de Chvátal (`cobertura_ponderada_voraz`, minimizando $a_j/|S_j\setminus C|$ en $O(Mr\min(M,r))$) y Branch & Bound exacto (`cobertura_ponderada_exacta`, activado automáticamente cuando $n \le 25$, configurable mediante `--max-exacto`).
-   * **Uso:** `python Algorithms/AlgorithmsPy/weighted_set_cover.py <archivo.json> [-o salida.csv] [--max-exacto 25]`.
-   * **Salida CSV (`Results/ResultsPy/WeightedSetCover/`):** registra la traza completa de cada elección con columnas `metodo`, `orden_seleccion`, `id_candidato`, `etapa`, `modalidad`, `costo`, `costo_unitario`, `nuevos_riesgos_cubiertos`, `cantidad_nuevos_riesgos`, `costo_acumulado`, `costo_total_metodo`, `tiempo_ms`, `observacion`.
+### 8.2. Ejecución Paso a Paso de las Variantes en Python
 
-2. **Variante 2 — Presupuesto conjunto ([`weighted_set_cover_and_accelerate_stages.py`](Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py)):**
-   * **Algoritmos:** combina la cobertura ponderada (voraz y, si $n \le 25$, exacta $a^*$) con una **única** tabla de programación dinámica `mochila_aceleracion_dp` hasta $B$, consultando `DP[n][B - a*]`, `DP[n][B - a_voraz]` y `DP[n][max(0, floor(B - H(d)*a*))]`, reconstruyendo en $O(n)$ las etapas aceleradas (`reconstruir_etapas_aceleradas`) y reportando la pérdida experimental $\Delta R$ frente al peor caso teórico.
-   * **Uso:** `python Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py <archivo.json> [-o salida.csv] [--max-exacto 25]`.
-   * **Salida CSV (`Results/ResultsPy/WeightedSetCoverAceleracion/`):** filas `exacto`, `voraz` y `peor_caso_teorico` con columnas `escenario`, `presupuesto_conjunto_B`, `costo_auditoria`, `seleccion_auditoria`, `presupuesto_mochila`, `etapas_aceleradas`, `costo_aceleracion_usado`, `reduccion_tiempo`, `perdida_vs_exacto`, `H_d`, `observacion`.
+Al igual que los scripts de la primera entrega, todos los módulos de la segunda entrega aceptan el nombre del archivo ubicado en `Test_Data/` como argumento posicional en la terminal, o bien lo solicitan de forma interactiva por consola (`input()`) si se ejecutan sin argumentos.
 
-3. **Variante 3 — Paralelo sin cruce / DAG ([`dag_aceleration.py`](Algorithms/AlgorithmsPy/dag_aceleration.py), [`dag_heuristicas_bb.py`](Algorithms/AlgorithmsPy/dag_heuristicas_bb.py) y [`dag_comparativa.py`](Algorithms/AlgorithmsPy/dag_comparativa.py)):**
-   * **Evaluación en $O(n+m)$ (`ruta_mas_larga_dag`):** DP en orden topológico inverso que devuelve la duración máxima y, ante empates entre varias rutas críticas, selecciona la ruta **lexicográficamente menor según el orden de los índices**.
-   * **Heurística de ruta crítica en $O(n(n+m))$ (`heuristica_ruta_critica`):** en cada iteración recalcula la ruta crítica y acelera la etapa crítica factible con mayor razón exacta $d_i/c_i$ (`fractions.Fraction`); si empatan, mayor $d_i$; y si persiste el empate, **menor índice**.
-   * **Exactos y heurística complementaria:** `enumeracion_exacta_subconjuntos` ($O(2^n(n+m))$), `branch_and_bound_dag` (poda por presupuesto y cota inferior topológica admisible con desempate estricto `>` para conservar el menor costo) y `heuristica_ganancia_holgura` ($O(n^2(n+m))$ vía CPM).
-   * **Uso:**
-     ```powershell
-     python Algorithms/AlgorithmsPy/dag_comparativa.py caso_control_variante_3.json
-     python Algorithms/AlgorithmsPy/dag_aceleration.py --contraejemplo
-     python Algorithms/AlgorithmsPy/dag_comparativa.py variante_3.json
-     python Algorithms/AlgorithmsPy/dag_comparativa.py entrada_G3_mochila_20_nodos.json
-     ```
-   * **Salida CSV (`Results/ResultsPy/DagAceleracion/` y `Results/ResultsPy/DagComparativa/`):** consolida `base`, `exacto_enumeracion`, `exacto_branch_and_bound`, `heuristica_ruta_critica` y `heuristica_ganancia_holgura` con `duracion_final`, `reduccion_lograda`, `costo_usado`, `etapas_aceleradas`, `ruta_critica_final`, `tiempo_ms`, `brecha_vs_exacto`, `es_optima`, métricas de nodos/podas de B&B y `detalle_pasos`.
+#### A. Variante 1 — Cobertura Ponderada (`weighted_set_cover.py`)
+```powershell
+python Algorithms/AlgorithmsPy/weighted_set_cover.py
+python Algorithms/AlgorithmsPy/weighted_set_cover.py variante_1.json
+python Algorithms/AlgorithmsPy/weighted_set_cover.py variante_1.json --max-exacto 26 -o salida.csv
+```
 
-### 8.3. Scripts reproducibles de experimentación y evidencias
+#### B. Variante 2 — Presupuesto Conjunto (`weighted_set_cover_and_accelerate_stages.py`)
+```powershell
+python Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py
+python Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py variante_2.json
+python Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py variante_2.json --max-exacto 25 -o salida.csv
+```
+
+#### C. Variante 3 — DAG en Paralelo (`dag_aceleration.py`, `dag_heuristicas_bb.py`, `dag_comparativa.py`)
+```powershell
+# Script principal de la Variante 3 (Exacto por enumeración + Heurística voraz sobre ruta crítica)
+python Algorithms/AlgorithmsPy/dag_aceleration.py
+python Algorithms/AlgorithmsPy/dag_aceleration.py variante_3.json
+python Algorithms/AlgorithmsPy/dag_aceleration.py --contraejemplo
+
+# Heurísticas y métodos alternativos complementarios (Ganancia/Holgura + Branch & Bound)
+python Algorithms/AlgorithmsPy/dag_heuristicas_bb.py -a Test_Data/variante_3.json
+
+# Ejecución conjunta y comparativa unificada en CSV
+python Algorithms/AlgorithmsPy/dag_comparativa.py
+python Algorithms/AlgorithmsPy/dag_comparativa.py caso_control_variante_3.json
+python Algorithms/AlgorithmsPy/dag_comparativa.py variante_3.json
+python Algorithms/AlgorithmsPy/dag_comparativa.py entrada_G3_mochila_20_nodos.json
+```
+
+---
+
+### 8.3. Explicación Detallada de las Soluciones a Nivel de Código y Algorítmico
+
+#### 8.3.1. Variante 1: Cobertura Ponderada de Auditoría (`weighted_set_cover.py`)
+
+* **Archivo asociado:** [`weighted_set_cover.py`](Algorithms/AlgorithmsPy/weighted_set_cover.py).
+* **Subconjunto de datos que consume:** Lee `categorias_riesgo` para formar el universo $U = \{R_1, \dots, R_r\}$ y, por cada etapa en `etapas`, extrae las modalidades de `variaciones_auditoria` (`id`, `costo` $a_j$ y `riesgos_cubiertos` $S_j$), o el respaldo `costo_auditoria` + `riesgos_cubiertos_auditoria_completa`.
+
+##### Cómo se resuelve el problema a nivel general en el código:
+A diferencia del `set_cover.py` base (donde cada conjunto tiene peso unitario), aquí cada candidato `(etapa, modalidad)` tiene un costo asociado y el objetivo es **minimizar el costo total de auditoría** cubriendo el 100% de los riesgos:
+
+1. **Verificación de Factibilidad en $\mathcal{O}(M \cdot r)$ (`verificar_factibilidad`):**
+   Comprueba que la unión de todos los $M$ candidatos cubra el universo $U$. Si falta algún riesgo, detiene la ejecución indicando exactamente cuáles no son cubribles.
+2. **Heurística Voraz Ponderada de Chvátal (`cobertura_ponderada_voraz`):**
+   En cada iteración selecciona el candidato que minimiza el **costo marginal por riesgo nuevo cubierto**, $a_j / |S_j \setminus C|$, acumulando el costo y eliminando los riesgos cubiertos hasta completar $U$. Su complejidad es $\mathcal{O}(M \cdot r \cdot \min(M, r))$ y garantiza un costo de a lo sumo $H(d_{\max}) \cdot a^*$.
+3. **Solución Exacta por Ramificación y Poda (`cobertura_ponderada_exacta`):**
+   Se ejecuta automáticamente cuando la instancia tiene $n \le 25$ etapas (configurable con `--max-exacto`, o `0` para forzar sin límite):
+   * Ordena los candidatos por eficiencia ($a_j / |S_j|$) y toma la solución voraz como **cota superior inicial**.
+   * Precomputa un arreglo de sufijos (`sufijo_riesgos`) para podar ramas desde las cuales ya no es posible cubrir los riesgos faltantes, además de podar por costo acumulado $\ge$ mejor costo hallado.
+   * Si $n > \text{max\_exacto}$, el programa **no lanza error**: resuelve con el método voraz y registra en consola y en el CSV el aviso de que se omitió el exacto por el tiempo de comprobación.
+4. **Persistencia en CSV (`Results/ResultsPy/WeightedSetCover/`):**
+   Exporta `resultados_weighted_setcover_M<m>_<timestamp>.csv` con las filas de `voraz` y `exacto` (o su fila de observación si se omitió) y las columnas: `metodo`, `orden_seleccion`, `id_candidato`, `etapa`, `modalidad`, `costo`, `costo_unitario`, `nuevos_riesgos_cubiertos`, `cantidad_nuevos_riesgos`, `costo_acumulado`, `costo_total_metodo`, `tiempo_ms`, `observacion`.
+
+---
+
+#### 8.3.2. Variante 2: Presupuesto Conjunto Auditoría + Aceleración (`weighted_set_cover_and_accelerate_stages.py`)
+
+* **Archivo asociado:** [`weighted_set_cover_and_accelerate_stages.py`](Algorithms/AlgorithmsPy/weighted_set_cover_and_accelerate_stages.py).
+* **Subconjunto de datos que consume:** Lee `parametros.presupuesto_conjunto_aceleracion_y_auditoria` ($B$), `categorias_riesgo`, las variaciones de auditoría por etapa y los atributos de aceleración (`costo_aceleracion`, `reduccion_tiempo_si_acelera`).
+
+##### Cómo se resuelve el problema a nivel general en el código:
+Modela un único presupuesto global $B$ compartido entre auditoría (cobertura obligatoria de todos los riesgos) y aceleración de etapas (el presupuesto sobrante):
+
+1. **Cobertura Ponderada (Voraz y Exacta $a^*$):**
+   Tras verificar factibilidad, ejecuta `cobertura_ponderada_voraz` (costo $a_{\text{voraz}}$) y, si $n \le \text{max\_exacto}$ (por defecto `25`, configurable con `--max-exacto`), ejecuta `cobertura_ponderada_exacta` obteniendo el óptimo $a^*$. Valida además que $a^* \le B$ para que el problema conjunto sea factible. Si $n > \text{max\_exacto}$, no falla: continúa con el análisis voraz y deja constancia en el CSV.
+2. **Cálculo Único de Programación Dinámica hasta $B$ (`mochila_aceleracion_dp`):**
+   Construye una **única** tabla `dp[n+1][B+1]` de Mochila 0/1 en $\mathcal{O}(n \cdot B)$. Como la última fila `dp[n][·]` almacena la máxima reducción posible para **todo** presupuesto entre $0$ y $B$, permite consultar en $\mathcal{O}(1)$ los tres escenarios sin recalcular la DP:
+   * **Escenario exacto:** presupuesto restante $B - a^*$ $\rightarrow$ reducción `dp[n][B - a*]`.
+   * **Escenario voraz:** presupuesto restante $B - a_{\text{voraz}}$ $\rightarrow$ reducción `dp[n][B - a_voraz]` (o `0` si $a_{\text{voraz}} > B$).
+   * **Peor caso teórico:** costo máximo de auditoría $H(d) \cdot a^*$, presupuesto mínimo $\max(0, \lfloor B - H(d)\cdot a^*\rfloor)$.
+3. **Reconstrucción y Análisis de Pérdida (`reconstruir_etapas_aceleradas`):**
+   Reconstruye en $\mathcal{O}(n)$ las etapas aceleradas y calcula tanto la **pérdida experimental** ($\text{red}_{\text{exacta}} - \text{red}_{\text{voraz}}$) como la **pérdida teórica máxima** ($\text{red}_{\text{exacta}} - \text{red}_{\text{peor\_caso}}$).
+4. **Persistencia en CSV (`Results/ResultsPy/WeightedSetCoverAceleracion/`):**
+   Exporta `resultados_wsc_aceleracion_N<n>_<timestamp>.csv` con las filas `exacto`, `voraz` y `peor_caso_teorico`, incluyendo `escenario`, `presupuesto_conjunto_B`, `costo_auditoria`, `seleccion_auditoria`, `presupuesto_mochila`, `etapas_aceleradas`, `costo_aceleracion_usado`, `reduccion_tiempo`, `perdida_vs_exacto`, `H_d` y `observacion`.
+
+---
+
+#### 8.3.3. Variante 3: Etapas en Paralelo / DAG (`dag_aceleration.py`, `dag_heuristicas_bb.py`, `dag_comparativa.py`)
+
+* **Archivos asociados:** [`dag_aceleration.py`](Algorithms/AlgorithmsPy/dag_aceleration.py), [`dag_heuristicas_bb.py`](Algorithms/AlgorithmsPy/dag_heuristicas_bb.py) y [`dag_comparativa.py`](Algorithms/AlgorithmsPy/dag_comparativa.py).
+* **Subconjunto de datos que consume:** Lee `parametros.presupuesto_aceleracion_B` ($B$, sobrescribible con `-b`), `flujo` (aristas de precedencia del DAG) y, de `etapas`, los campos `id`, `duracion_normal`, `costo_aceleracion` y `reduccion_tiempo_si_acelera`.
+
+##### Distinción de roles entre los módulos de la Variante 3:
+Es importante distinguir qué implementa cada archivo dentro de esta variante:
+
+1. **Casos principales exigidos por el enunciado ([`dag_aceleration.py`](Algorithms/AlgorithmsPy/dag_aceleration.py)):**
+   Contiene los dos métodos base solicitados para la Variante 3 junto con la evaluación del DAG y el contraejemplo teórico-experimental:
+   * **Cálculo de ruta más larga en $\mathcal{O}(n + m)$ (`construir_dag_y_orden_topologico` y `ruta_mas_larga_dag`):**
+     Construye las listas de adyacencia y obtiene un orden topológico mediante el algoritmo de Kahn (verificando ausencia de ciclos). Luego aplica programación dinámica sobre el orden topológico inverso en $\mathcal{O}(n + m)$ para hallar la duración de la ruta más larga y reconstruir la ruta crítica (ante empates de duración máxima, elige la ruta **lexicográficamente menor** según el índice de etapa).
+   * **Solución exacta por enumeración de subconjuntos en $\mathcal{O}(2^n(n + m))$ (`enumeracion_exacta_subconjuntos`):**
+     Evalúa todas las combinaciones binarias $2^n$ de etapas aceleradas cuyo costo no supere $B$, recalculando la ruta más larga del DAG para cada subconjunto factible (activado para instancias pequeñas con $n \le 22$ por defecto, configurable con `--max-exacto`).
+   * **Heurística voraz sobre ruta crítica en $\mathcal{O}(n \cdot (n + m))$ (`heuristica_ruta_critica`):**
+     En cada iteración recalcula la ruta crítica actual del DAG y selecciona, entre las etapas de esa ruta que aún caben en el presupuesto restante, la de mejor razón exacta $d_i / c_i$ (implementada con `fractions.Fraction`; en empate, mayor $d_i$ y luego menor índice).
+   * **Instancia donde la heurística no es óptima (`construir_contraejemplo_no_optimo`, `--contraejemplo`):**
+     Incluye un DAG mínimo ($n = 3$, $m = 1$, $B = 4$) con dos ramas paralelas donde la heurística voraz agota parte del presupuesto en `E01` (mejor razón $1.50$) y queda en duración `17`, mientras que la solución exacta acelera `E02` y alcanza duración `16` (brecha `+1`).
+
+2. **Heurísticas y opciones alternativas complementarias ([`dag_heuristicas_bb.py`](Algorithms/AlgorithmsPy/dag_heuristicas_bb.py)):**
+   Los métodos implementados en este archivo **no sustituyen** a los casos principales de `dag_aceleration.py`, sino que se agregan como **heurísticas y formas alternativas de resolver el problema** para contar con más opciones de solución y análisis comparativo:
+   * **Heurística de Ganancia Efectiva y Holgura CPM (`heuristica_ganancia_holgura`):**
+     Utiliza evaluación CPM completa (`evaluar_cpm_dag` con tiempos más tempranos `EFT`, más tardíos `LFT` y holguras `slack` en $\mathcal{O}(n + m)$). En cada paso prueba acelerar cada etapa factible y mide la **ganancia efectiva** sobre la duración global del DAG ($D_{\text{actual}} - D_{\text{nueva}}$), priorizando mayor ganancia por costo, mayor ganancia absoluta y menor holgura (complejidad $\mathcal{O}(n^2(n + m))$). Esto suele evitar desperdiciar presupuesto en nodos críticos cuya reducción queda bloqueada por una rama paralela casi crítica.
+   * **Branch and Bound exacto (`branch_and_bound_dag`):**
+     Alternativa exacta a la enumeración exhaustiva: ordena las variables de decisión de mayor a menor reducción, parte con la cota superior de `heuristica_ganancia_holgura` y aplica poda por presupuesto y por una cota inferior topológica admisible (con desempate estricto para conservar el menor costo).
+
+3. **Ejecución conjunta y comparación en CSV ([`dag_comparativa.py`](Algorithms/AlgorithmsPy/dag_comparativa.py)):**
+   Importa y ejecuta sobre exactamente la misma instancia los algoritmos de ambos scripts (`base`, `exacto_enumeracion`, `exacto_branch_and_bound`, `heuristica_ruta_critica` y `heuristica_ganancia_holgura`) y exporta un único reporte comparativo en `Results/ResultsPy/DagComparativa/resultados_dag_comparativa_N<n>_<timestamp>.csv` con columnas `metodo`, `origen`, `n_etapas`, `m_aristas`, `presupuesto_B`, `duracion_final`, `reduccion_lograda`, `costo_usado`, `etapas_aceleradas`, `ruta_critica_final`, `tiempo_ms`, `brecha_vs_exacto`, `es_optima`, métricas de nodos/podas de B&B (`nodos_explorados_bb`, `podas_presupuesto_bb`, `podas_cota_bb`) y `detalle_pasos`.
+
+---
+
+### 8.4. Scripts reproducibles de experimentación y evidencias
 
 * `Informe/correr_variante1.py`, `Informe/correr_variante2.py` y `Informe/correr_variante3.py`: ejecutan las validaciones y mediciones de escalamiento con semilla fija `20261105 + n` (6 tamaños por pieza, mediana de 3 repeticiones), guardan los resultados en `Informe/datos/` y las trazas fijas en `Informe/evidencias_segunda_entrega/` (junto con el log consolidado `log_ejecucion_controles.log`).
 * `Informe/proyecto_latex_g3/figuras/generar_figuras.py`: genera las 6 figuras vectoriales PDF de contraste contra $T(\cdot)$ (`matplotlib` y `numpy`).
