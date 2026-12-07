@@ -118,6 +118,289 @@ def cobertura_ponderada_voraz(
   return costo_total, seleccionados
 
 
+def cobertura_ponderada_voraz_por_cobertura(
+    candidatos: List[Dict[str, Any]], universo: Set[str]
+) -> Tuple[int, List[str]]:
+  """Prioriza la mayor cantidad de ruesgos nuevos
+
+  Desempate por menor costo
+  """
+  cubiertos: Set[str] = set()
+  costo_total = 0
+  seleccionados: List[str] = []
+
+  while cubiertos != universo:
+    mejor = max(
+        (c for c in candidatos if len(c["riesgos"] - cubiertos) > 0),
+        key=lambda c: (len(c["riesgos"] - cubiertos), -c["costo"]),
+    )
+    cubiertos |= mejor["riesgos"]
+    costo_total += mejor["costo"]
+    seleccionados.append(mejor["id"])
+
+  return costo_total, seleccionados
+
+
+def aplicar_regla_1_busqueda_local(
+    etapas: List[Dict[str, Any]],
+    candidatos: List[Dict[str, Any]],
+    universo: Set[str],
+    B_total: int,
+    duracion_base: int,
+    sol_auditoria_inicial: List[str],
+    etapas_acel_iniciales: List[str],
+    tabla_dp: List[List[int]],
+) -> Dict[str, Any]:
+  """Se busa local por interambio con el plan ya armado
+
+  Intentamos probar una etapa acelerada por otra, si se llega al universo de categorias de riesgo se acepta
+  """
+  n = len(etapas)
+  ultima_fila = tabla_dp[n]
+  etapa_por_id = {e["id"]: e for e in etapas}
+  cand_por_id = {c["id"]: c for c in candidatos}
+
+  aud_set: Set[str] = set(sol_auditoria_inicial)
+  a_act = sum(cand_por_id[cid]["costo"] for cid in aud_set)
+
+  acel_set: Set[str] = set(etapas_acel_iniciales)
+  c_act = sum(etapa_por_id[eid]["costo_aceleracion"] for eid in acel_set)
+  r_act = sum(etapa_por_id[eid]["reduccion_tiempo_si_acelera"] for eid in acel_set)
+  d_inicial = duracion_base - r_act
+  d_act = d_inicial
+
+  cambios: List[Dict[str, Any]] = []
+  pasadas = 0
+
+  while True:
+    pasadas += 1
+    mejoro = False
+
+    # 1) Probar cambiar una etapa acelerada (u) por una no acelerada (v)
+    no_acel = [e["id"] for e in etapas if e["id"] not in acel_set]
+    for u in list(acel_set):
+      eu = etapa_por_id[u]
+      for v in no_acel:
+        ev = etapa_por_id[v]
+        nuevo_c_acel = c_act - eu["costo_aceleracion"] + ev["costo_aceleracion"]
+        nueva_red = (
+            r_act
+            - eu["reduccion_tiempo_si_acelera"]
+            + ev["reduccion_tiempo_si_acelera"]
+        )
+        nueva_dur = duracion_base - nueva_red
+        if a_act + nuevo_c_acel <= B_total and nueva_dur < d_act:
+          acel_set.remove(u)
+          acel_set.add(v)
+          c_act = nuevo_c_acel
+          r_act = nueva_red
+          cambios.append({
+              "tipo": "intercambio_etapa_acelerada",
+              "sale": u,
+              "entra": v,
+              "duracion_antes": d_act,
+              "duracion_despues": nueva_dur,
+          })
+          d_act = nueva_dur
+          mejoro = True
+          break
+      if mejoro:
+        break
+
+    if mejoro:
+      continue
+
+    # Probamos cambiar p por q
+    # p = interacción auditada 
+    # q = interacción no auditada 
+    no_aud = [c for c in candidatos if c["id"] not in aud_set]
+    for p in list(aud_set):
+      riesgos_sin_p: Set[str] = set()
+      for cid in aud_set:
+        if cid != p:
+          riesgos_sin_p |= cand_por_id[cid]["riesgos"]
+      faltantes = universo - riesgos_sin_p
+      costo_sin_p = a_act - cand_por_id[p]["costo"]
+
+      for cand_q in no_aud:
+        if not faltantes.issubset(cand_q["riesgos"]):
+          continue
+        a_nuevo = costo_sin_p + cand_q["costo"]
+        if a_nuevo > B_total:
+          continue
+        b_nuevo = B_total - a_nuevo
+        nueva_red = ultima_fila[b_nuevo]
+        nueva_dur = duracion_base - nueva_red
+        if nueva_dur < d_act:
+          aud_set.remove(p)
+          aud_set.add(cand_q["id"])
+          a_act = a_nuevo
+          nuevas_etapas, nuevo_c_acel = reconstruir_etapas_aceleradas(
+              etapas, tabla_dp, b_nuevo
+          )
+          acel_set = set(nuevas_etapas)
+          c_act = nuevo_c_acel
+          r_act = nueva_red
+          cambios.append({
+              "tipo": "intercambio_interaccion_auditada",
+              "sale": p,
+              "entra": cand_q["id"],
+              "costo_auditoria_nuevo": a_act,
+              "presupuesto_mochila_nuevo": b_nuevo,
+              "duracion_antes": d_act,
+              "duracion_despues": nueva_dur,
+          })
+          d_act = nueva_dur
+          mejoro = True
+          break
+      if mejoro:
+        break
+
+    if not mejoro:
+      break
+
+  etapas_ordenadas = [e["id"] for e in etapas if e["id"] in acel_set]
+  aud_ordenada = [c["id"] for c in candidatos if c["id"] in aud_set]
+  return {
+      "duracion_antes": d_inicial,
+      "duracion_final": d_act,
+      "mejora_duracion": d_inicial - d_act,
+      "costo_auditoria": a_act,
+      "seleccion_auditoria": aud_ordenada,
+      "presupuesto_mochila": B_total - a_act,
+      "etapas_aceleradas": etapas_ordenadas,
+      "costo_aceleracion_usado": c_act,
+      "reduccion_tiempo": r_act,
+      "pasadas": pasadas,
+      "cambios_aceptados": cambios,
+  }
+
+
+def aplicar_regla_2_dos_costos_auditoria(
+    etapas: List[Dict[str, Any]],
+    B_total: int,
+    duracion_base: int,
+    tabla_dp: List[List[int]],
+    opcion_1: Tuple[str, int, List[str]],
+    opcion_2: Tuple[str, int, List[str]],
+) -> Dict[str, Any]:
+  """Guardamos costos de auditoria y se acelera con lo que le sbra a b
+  B = presupuesto
+
+  en cada uno y devuelve el plan mas corto
+  """
+  n = len(etapas)
+  ultima_fila = tabla_dp[n]
+
+  evaluaciones = []
+  for nombre, costo_aud, sel_aud in (opcion_1, opcion_2):
+    b_sobrante = B_total - costo_aud
+    if b_sobrante >= 0:
+      red = ultima_fila[b_sobrante]
+      etapas_acel, costo_acel = reconstruir_etapas_aceleradas(
+          etapas, tabla_dp, b_sobrante
+      )
+      dur_final = duracion_base - red
+      factible = True
+    else:
+      red = 0
+      etapas_acel, costo_acel = [], 0
+      dur_final = float("inf")
+      factible = False
+    evaluaciones.append({
+        "origen_auditoria": nombre,
+        "factible": factible,
+        "costo_auditoria": costo_aud,
+        "seleccion_auditoria": sel_aud,
+        "presupuesto_mochila": b_sobrante,
+        "etapas_aceleradas": etapas_acel,
+        "costo_aceleracion_usado": costo_acel,
+        "reduccion_tiempo": red,
+        "duracion_final": dur_final if factible else None,
+    })
+
+  elegida = min(
+      evaluaciones,
+      key=lambda ev: (
+          ev["duracion_final"] if ev["duracion_final"] is not None else float("inf"),
+          ev["costo_auditoria"],
+      ),
+  )
+  return {
+      "opcion_1": evaluaciones[0],
+      "opcion_2": evaluaciones[1],
+      "elegida": elegida,
+  }
+
+
+def aplicar_regla_3_partir_en_dos(
+    etapas: List[Dict[str, Any]],
+    B_total: int,
+    duracion_base: int,
+    costo_auditoria: int,
+    sel_auditoria: List[str],
+) -> Dict[str, Any]:
+  """Se hace una repartición inspirada en busqueda bianria, se parte en dos mitades
+  y se acelera con el presupuesto restante
+  """
+  n = len(etapas)
+  mitad = n // 2
+  etapas_m1 = etapas[:mitad]
+  etapas_m2 = etapas[mitad:]
+  b_sobrante = B_total - costo_auditoria
+
+  def evaluar_mitad(nombre: str, sub_etapas: List[Dict[str, Any]]) -> Dict[str, Any]:
+    if b_sobrante < 0 or not sub_etapas:
+      return {
+          "mitad": nombre,
+          "rango_etapas": (
+              f"{sub_etapas[0]['id']}..{sub_etapas[-1]['id']}"
+              if sub_etapas
+              else ""
+          ),
+          "cantidad_etapas": len(sub_etapas),
+          "presupuesto_mochila": b_sobrante,
+          "etapas_aceleradas": [],
+          "costo_aceleracion_usado": 0,
+          "reduccion_tiempo": 0,
+          "duracion_final": duracion_base if b_sobrante >= 0 else None,
+      }
+    dp_m = mochila_aceleracion_dp(sub_etapas, b_sobrante)
+    red_m = dp_m[len(sub_etapas)][b_sobrante]
+    acel_m, costo_m = reconstruir_etapas_aceleradas(
+        sub_etapas, dp_m, b_sobrante
+    )
+    return {
+        "mitad": nombre,
+        "rango_etapas": f"{sub_etapas[0]['id']}..{sub_etapas[-1]['id']}",
+        "cantidad_etapas": len(sub_etapas),
+        "presupuesto_mochila": b_sobrante,
+        "etapas_aceleradas": acel_m,
+        "costo_aceleracion_usado": costo_m,
+        "reduccion_tiempo": red_m,
+        "duracion_final": duracion_base - red_m,
+    }
+
+  res_m1 = evaluar_mitad("primera_mitad", etapas_m1)
+  res_m2 = evaluar_mitad("segunda_mitad", etapas_m2)
+
+  elegida = min(
+      (res_m1, res_m2),
+      key=lambda ev: (
+          ev["duracion_final"] if ev["duracion_final"] is not None else float("inf"),
+          ev["costo_aceleracion_usado"],
+      ),
+  )
+  return {
+      "costo_auditoria": costo_auditoria,
+      "seleccion_auditoria": sel_auditoria,
+      "presupuesto_mochila": b_sobrante,
+      "mitad_1": res_m1,
+      "mitad_2": res_m2,
+      "elegida": elegida,
+  }
+
+
 def mochila_aceleracion_dp(
     etapas: List[Dict[str, Any]], presupuesto_max: int
 ) -> List[List[int]]:
@@ -165,7 +448,7 @@ def reconstruir_etapas_aceleradas(
 
 
 def analizar_problema_conjunto(
-    ruta_json: str, max_etapas_exacto: int = 25
+    ruta_json: str, max_etapas_exacto: int = 25, regla: str = "todas"
 ) -> Dict[str, Any]:
   with open(ruta_json, "r", encoding="utf-8") as f:
     datos = json.load(f)
@@ -174,6 +457,7 @@ def analizar_problema_conjunto(
   universo = {r["id"] for r in datos["categorias_riesgo"]}
   etapas = datos["etapas"]
   n = len(etapas)
+  duracion_base = sum(e["duracion_normal"] for e in etapas)
 
   candidatos: List[Dict[str, Any]] = []
   for etapa in etapas:
@@ -244,8 +528,9 @@ def analizar_problema_conjunto(
         etapas, tabla_dp, b_exacto
     )
 
-    return {
+    resultado: Dict[str, Any] = {
         "B_conjunto": B_total,
+        "duracion_base": duracion_base,
         "exacto": {
             "costo_auditoria": a_exacto,
             "seleccion": sol_exacta,
@@ -253,6 +538,7 @@ def analizar_problema_conjunto(
             "etapas_aceleradas": etapas_exactas,
             "costo_aceleracion_usado": costo_acel_exacto,
             "reduccion_tiempo": red_exacta,
+            "duracion_final": duracion_base - red_exacta,
         },
         "voraz": {
             "costo_auditoria": a_voraz,
@@ -261,6 +547,7 @@ def analizar_problema_conjunto(
             "etapas_aceleradas": etapas_voraz,
             "costo_aceleracion_usado": costo_acel_voraz,
             "reduccion_tiempo": red_voraz,
+            "duracion_final": duracion_base - red_voraz if b_voraz >= 0 else None,
         },
         "peor_caso_teorico": {
             "H_d": round(H_d, 4),
@@ -271,28 +558,76 @@ def analizar_problema_conjunto(
         "perdida_experimental": red_exacta - red_voraz,
         "perdida_teorica_maxima": red_exacta - red_peor_caso,
     }
+  else:
+    resultado = {
+        "B_conjunto": B_total,
+        "duracion_base": duracion_base,
+        "exacto": {
+            "omitido": True,
+            "mensaje": nota_exacto,
+        },
+        "voraz": {
+            "costo_auditoria": a_voraz,
+            "seleccion": sol_voraz,
+            "presupuesto_mochila": b_voraz,
+            "etapas_aceleradas": etapas_voraz,
+            "costo_aceleracion_usado": costo_acel_voraz,
+            "reduccion_tiempo": red_voraz,
+            "duracion_final": duracion_base - red_voraz if b_voraz >= 0 else None,
+        },
+        "peor_caso_teorico": {
+            "H_d": round(H_d, 4),
+            "mensaje": "Requiere a* (exacto omitido)",
+        },
+        "perdida_experimental": None,
+        "perdida_teorica_maxima": None,
+    }
 
-  return {
-      "B_conjunto": B_total,
-      "exacto": {
-          "omitido": True,
-          "mensaje": nota_exacto,
-      },
-      "voraz": {
-          "costo_auditoria": a_voraz,
-          "seleccion": sol_voraz,
-          "presupuesto_mochila": b_voraz,
-          "etapas_aceleradas": etapas_voraz,
-          "costo_aceleracion_usado": costo_acel_voraz,
-          "reduccion_tiempo": red_voraz,
-      },
-      "peor_caso_teorico": {
-          "H_d": round(H_d, 4),
-          "mensaje": "Requiere a* (exacto omitido)",
-      },
-      "perdida_experimental": None,
-      "perdida_teorica_maxima": None,
-  }
+  # 4. Reglas para la partición de B
+  if regla in ("1", "todas"):
+    t_r1 = time.perf_counter()
+    res_r1 = aplicar_regla_1_busqueda_local(
+        etapas,
+        candidatos,
+        universo,
+        B_total,
+        duracion_base,
+        sol_voraz,
+        etapas_voraz,
+        tabla_dp,
+    )
+    res_r1["tiempo_ms"] = round((time.perf_counter() - t_r1) * 1000.0, 4)
+    resultado["regla_1_busqueda_local"] = res_r1
+
+  if regla in ("2", "todas"):
+    t_r2 = time.perf_counter()
+    if a_exacto is not None and sol_exacta is not None:
+      op2 = ("auditoria_exacta", a_exacto, sol_exacta)
+    else:
+      a_alt, sol_alt = cobertura_ponderada_voraz_por_cobertura(
+          candidatos, universo
+      )
+      op2 = ("auditoria_voraz_cobertura", a_alt, sol_alt)
+    res_r2 = aplicar_regla_2_dos_costos_auditoria(
+        etapas,
+        B_total,
+        duracion_base,
+        tabla_dp,
+        ("auditoria_voraz_chvatal", a_voraz, sol_voraz),
+        op2,
+    )
+    res_r2["tiempo_ms"] = round((time.perf_counter() - t_r2) * 1000.0, 4)
+    resultado["regla_2_dos_costos_auditoria"] = res_r2
+
+  if regla in ("3", "todas"):
+    t_r3 = time.perf_counter()
+    res_r3 = aplicar_regla_3_partir_en_dos(
+        etapas, B_total, duracion_base, a_voraz, sol_voraz
+    )
+    res_r3["tiempo_ms"] = round((time.perf_counter() - t_r3) * 1000.0, 4)
+    resultado["regla_3_partir_en_dos"] = res_r3
+
+  return resultado
 
 
 def guardar_csv(res: Dict[str, Any], ruta_csv: Path) -> None:
@@ -432,6 +767,14 @@ def parsear_argumentos() -> argparse.Namespace:
       help="Máximo de etapas n permitidas para el solver exacto (0 para sin"
       " límite). Por defecto: 25.",
   )
+  parser.add_argument(
+    # Se pueden ejecutar las reglas individualemnte en consola o todas 
+      "--regla",
+      choices=["base", "1", "2", "3", "todas"],
+      default="todas",
+      help="Regla a evaluar sobre la partición de B: base, 1, 2, 3 o todas."
+      " Por defecto: todas.",
+  )
   return parser.parse_args()
 
 
@@ -451,7 +794,9 @@ def main() -> None:
   try:
     ruta_json = resolver_ruta_entrada(nombre_archivo)
     t0 = time.perf_counter()
-    res = analizar_problema_conjunto(str(ruta_json), args.max_exacto)
+    res = analizar_problema_conjunto(
+        str(ruta_json), args.max_exacto, args.regla
+    )
     tiempo = time.perf_counter() - t0
   except (FileNotFoundError, ValueError) as error:
     print(f"Error: {error}")
